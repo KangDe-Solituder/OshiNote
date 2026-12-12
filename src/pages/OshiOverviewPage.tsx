@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { invoke } from '@tauri-apps/api/core'
-import { Edit3, ExternalLink, FileText, Heart, ImageIcon, Link2, Plus, Tag } from 'lucide-react'
+import { Edit3, ExternalLink, FileText, ImageIcon, Link2, PenLine, Plus, Tag } from 'lucide-react'
+import { OverviewStats } from '../components/features/home/OverviewStats'
 import { Button } from '../components/ui/Button'
 import { PAGE_CONTENT_CLASS, PAGE_DASHBOARD_FRAME_CLASS } from '../components/layout/pageShell'
 import { OshiForm } from '../features/oshis/OshiForm'
 import { fetchOshiById, getOshiNoteCount, updateOshi } from '../features/oshis/oshiService'
-import { fetchRecentNotesByOshi, getTagsByOshi } from '../features/notes/noteService'
+import { fetchRecentNotesByOshi, getTagsByOshi, type OshiNotePreview } from '../features/notes/noteService'
 import { fetchIllustrations, getIllustrationCountByOshi } from '../features/illustrations/illustrationService'
 import { useI18n } from '../i18n/useI18n'
 import { MediaImage } from '../components/ui/MediaImage'
 import { OshiCalendar } from '../components/features/calendar/OshiCalendar'
 import { ThisWeekCard } from '../components/features/calendar/ThisWeekCard'
-import type { CreateOshiInput, Illustration, Note, Oshi } from '../types'
+import type { CreateOshiInput, Illustration, Oshi } from '../types'
 import { PageLoadingState } from '../components/ui/PageLoadingState'
 
-const RECENT_ILLUSTRATION_LIMIT = 4
+const RECENT_LIMIT = 8
 
 export function OshiOverviewPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { oshiId } = useParams<{ oshiId: string }>()
   const [oshi, setOshi] = useState<Oshi | null>(null)
-  const [notes, setNotes] = useState<Note[]>([])
+  const [notes, setNotes] = useState<OshiNotePreview[]>([])
   const [illustrations, setIllustrations] = useState<Illustration[]>([])
   const [stats, setStats] = useState({ notes: 0, illustrations: 0, tags: 0 })
   const [loading, setLoading] = useState(true)
@@ -39,8 +40,8 @@ export function OshiOverviewPage() {
           getOshiNoteCount(oshiId!),
           getIllustrationCountByOshi(oshiId!),
           getTagsByOshi(oshiId!),
-          fetchRecentNotesByOshi(oshiId!, 4),
-          fetchIllustrations({ oshiId: oshiId!, sort: 'newest', limit: RECENT_ILLUSTRATION_LIMIT }),
+          fetchRecentNotesByOshi(oshiId!, RECENT_LIMIT),
+          fetchIllustrations({ oshiId: oshiId!, sort: 'newest', limit: RECENT_LIMIT }),
         ])
         if (cancelled) return
         setOshi(oshiRecord)
@@ -87,7 +88,7 @@ export function OshiOverviewPage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg-primary">
       <main className={PAGE_CONTENT_CLASS}>
-        <div className={`${PAGE_DASHBOARD_FRAME_CLASS} compact-page-blocks`}>
+        <div className={`${PAGE_DASHBOARD_FRAME_CLASS} oshi-overview compact-page-blocks`}>
         <section className="mb-5 rounded-2xl border border-border-color bg-bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-start gap-4">
             <div
@@ -97,18 +98,21 @@ export function OshiOverviewPage() {
               {oshi.avatar ? <img src={oshi.avatar} alt="" className="h-full w-full object-cover" /> : oshi.name.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-bold text-text-primary">{oshi.name}</h1>
-                <Heart size={18} className="text-accent" />
-              </div>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-text-secondary">
+              <h1 className="break-words text-2xl font-bold text-text-primary">{oshi.name}</h1>
+              <p className="mt-2 max-w-2xl break-words text-sm leading-relaxed text-text-secondary">
                 {oshi.description || t('common.noDescription')}
               </p>
             </div>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              <Edit3 size={16} />
-              {t('oshiOverview.editProfile')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" onClick={() => setEditing(true)}>
+                <Edit3 size={16} />
+                {t('oshiOverview.editProfile')}
+              </Button>
+              <Link className="overview-new-note" to={`/oshis/${oshiId}/notes/new`} state={{ returnTo: `/oshis/${oshiId}` }}>
+                <PenLine size={16} />
+                {t('notes.new')}
+              </Link>
+            </div>
           </div>
 
           {oshi.activity_links.length > 0 && (
@@ -129,26 +133,28 @@ export function OshiOverviewPage() {
           )}
         </section>
 
-        <section className="overview-stats-grid mb-5">
-          <StatCard icon={FileText} label={t('nav.notes')} value={stats.notes} to={`/oshis/${oshiId}/notes`} />
-          <StatCard icon={ImageIcon} label={t('nav.illustrations')} value={stats.illustrations} to={`/oshis/${oshiId}/illustrations`} />
-          <StatCard icon={Tag} label={t('nav.tags')} value={stats.tags} to={`/oshis/${oshiId}/tags`} />
+        <section className="mb-5">
+          <OverviewStats items={[
+            { icon: FileText, label: t('nav.notes'), value: stats.notes, to: `/oshis/${oshiId}/notes` },
+            { icon: ImageIcon, label: t('nav.illustrations'), value: stats.illustrations, to: `/oshis/${oshiId}/illustrations` },
+            { icon: Tag, label: t('nav.tags'), value: stats.tags, to: `/oshis/${oshiId}/tags` },
+          ]} />
         </section>
 
         <div className="overview-content-grid">
           <section className="overview-recent-notes rounded-2xl border border-border-color bg-bg-card p-5">
             <SectionHeader title={t('oshiOverview.recentNotes')} to={`/oshis/${oshiId}/notes`} />
             {notes.length === 0 ? (
-              <EmptyLine text={t('oshiOverview.noNotes')} action={t('notes.new')} to={`/oshis/${oshiId}/notes/new`} />
+              <p className="home-empty">{t('oshiOverview.noNotes')}</p>
             ) : (
-              <div className="divide-y divide-border-color">
+              <div className="overview-note-list divide-y divide-border-color">
                 {notes.map((note) => (
-                  <Link key={note.id} to={`/oshis/${oshiId}/notes/${note.id}`} className="block py-3 transition-colors hover:text-accent">
+                  <Link key={note.id} to={`/oshis/${oshiId}/notes/${note.id}`} state={{ returnTo: `/oshis/${oshiId}` }} className="group block py-2.5">
                     <div className="flex items-center gap-3">
-                      <span className="w-24 shrink-0 text-xs text-text-muted">{new Date(note.created_at).toLocaleDateString()}</span>
+                      <time dateTime={note.updated_at} className="w-24 shrink-0 text-xs text-text-secondary">{new Date(note.updated_at).toLocaleDateString(locale)}</time>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-text-primary">{note.title || t('common.untitled')}</p>
-                        <p className="mt-1 truncate text-xs text-text-muted">{note.plain_text || t('common.noContent')}</p>
+                        <p className="truncate text-sm font-semibold text-text-primary transition-colors group-hover:text-accent">{note.title || t('common.untitled')}</p>
+                        <p className="mt-1 truncate text-xs text-text-secondary">{note.plain_text || t('common.noContent')}</p>
                       </div>
                     </div>
                   </Link>
@@ -162,14 +168,14 @@ export function OshiOverviewPage() {
             {illustrations.length === 0 ? (
               <EmptyLine text={t('oshiOverview.noIllustrations')} action={t('illustrations.add')} to={`/oshis/${oshiId}/illustrations`} />
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="overview-gallery">
                 {illustrations.map((illustration) => (
-                  <Link key={illustration.id} to={`/oshis/${oshiId}/illustrations`} className="aspect-square overflow-hidden rounded-xl bg-bg-tertiary">
+                  <Link key={illustration.id} aria-label={illustration.title || t('nav.illustrations')} to={`/oshis/${oshiId}/illustrations`} className="relative overflow-hidden rounded-xl bg-bg-tertiary">
                     <MediaImage
                       path={illustration.thumbnail_path || illustration.original_path}
                       fallbackPath={illustration.original_path}
                       alt={illustration.title}
-                      className="h-full w-full object-cover"
+                      className="absolute inset-0 h-full w-full object-cover"
                       reserveHeight={false}
                     />
                   </Link>
@@ -203,22 +209,6 @@ export function OshiOverviewPage() {
         onSubmit={handleUpdate}
       />
     </div>
-  )
-}
-
-function StatCard({ icon: Icon, label, value, to }: { icon: typeof FileText; label: string; value: number; to: string }) {
-  return (
-    <Link to={to} className="rounded-2xl border border-border-color bg-bg-card p-3.5 shadow-e1 transition-shadow hover:border-border-hover hover:shadow-e2">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft/25 text-accent">
-          <Icon size={18} />
-        </span>
-        <div>
-          <p className="text-lg font-bold text-text-primary">{value}</p>
-          <p className="text-xs text-text-secondary">{label}</p>
-        </div>
-      </div>
-    </Link>
   )
 }
 

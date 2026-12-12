@@ -4,7 +4,7 @@ import { ArrowLeft, StickyNote, Search, ArrowUpDown } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { fetchNotesByTag, fetchNotesByTagPaginated } from '../features/notes/noteService'
 import type { Note } from '../types'
-import { PAGE_CONTENT_CLASS, PAGE_READING_FRAME_CLASS } from '../components/layout/pageShell'
+import { PAGE_CONTENT_CLASS, PAGE_WIDE_FRAME_CLASS } from '../components/layout/pageShell'
 import { PageLoadingState } from '../components/ui/PageLoadingState'
 import { useI18n } from '../i18n/useI18n'
 
@@ -73,7 +73,7 @@ export function TagDetailPage() {
 
   return (
     <div className={PAGE_CONTENT_CLASS}>
-      <div className={PAGE_READING_FRAME_CLASS}>
+      <div className={PAGE_WIDE_FRAME_CLASS}>
       <Link
         to="/tags"
         className="inline-flex items-center gap-2 text-text-muted hover:text-text-primary mb-6 transition-colors"

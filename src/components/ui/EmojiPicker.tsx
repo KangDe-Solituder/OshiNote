@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useI18n } from '../../i18n/useI18n'
 import { Plus, Smile, X } from 'lucide-react'
 import { KAOMOJI_CATEGORIES, EMOJI_CATEGORIES } from '../../features/notes/kaomojiPresets'
 import { MOTION_EASING, useMotionTiming } from '../features/themes/uiMotion'
@@ -17,6 +18,7 @@ function keepEditorFocus(event: ReactMouseEvent) {
 }
 
 export function EmojiPicker({ onSelect }: EmojiPickerProps) {
+  const { t } = useI18n()
   const timing = useMotionTiming()
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Tab>('emoji')
@@ -29,17 +31,27 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
     function handler(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', handler)
+      document.removeEventListener('keydown', escape)
+    }
   }, [open])
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="ml-auto">
       <button
         type="button"
         onMouseDown={keepEditorFocus}
         onClick={() => setOpen(!open)}
-        className="px-3 py-1.5 rounded text-sm text-text-secondary hover:bg-bg-tertiary transition-colors"
+        title={t('noteEditor.emoji')}
+        aria-label={t('noteEditor.emoji')}
+        aria-expanded={open}
+        className="grid h-8 w-8 place-items-center rounded-md text-sm text-text-secondary hover:bg-bg-tertiary transition-colors"
       >
         <Smile size={16} />
       </button>
@@ -60,7 +72,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
               scale: timing.viewExit === 0 ? 1 : 0.99,
               transition: { duration: timing.viewExit, ease: MOTION_EASING.exit },
             }}
-            className="absolute top-full mt-2 left-0 w-80 bg-bg-primary border border-border-color rounded-2xl shadow-2xl z-50 overflow-hidden"
+            className="absolute top-full mt-1 right-3 w-80 max-w-[calc(100%-1.5rem)] bg-bg-primary border border-border-color rounded-2xl shadow-2xl z-50 overflow-hidden"
           >
             <div className="flex border-b border-border-color">
               <button
@@ -69,7 +81,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
                   tab === 'emoji' ? 'text-accent border-b-2 border-accent' : 'text-text-muted'
                 }`}
               >
-                Emoji
+                {t('noteEditor.emoji')}
               </button>
               <button
                 onClick={() => setTab('kaomoji')}
@@ -77,7 +89,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
                   tab === 'kaomoji' ? 'text-accent border-b-2 border-accent' : 'text-text-muted'
                 }`}
               >
-                Kaomoji
+                {t('noteEditor.kaomoji')}
               </button>
               <button
                 onClick={() => setTab('custom')}
@@ -85,7 +97,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
                   tab === 'custom' ? 'text-accent border-b-2 border-accent' : 'text-text-muted'
                 }`}
               >
-                Mine
+                {t('noteEditor.custom')}
               </button>
             </div>
 
@@ -147,19 +159,19 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
                     <input
                       value={customInput}
                       onChange={(e) => setCustomInput(e.target.value)}
-                      placeholder="Add kaomoji..."
+                      placeholder={t('noteEditor.addKaomoji')}
                       className="min-w-0 flex-1 px-2 py-1.5 rounded-lg border border-border-color bg-bg-secondary text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
                     />
                     <button
                       type="submit"
                       className="w-8 h-8 flex items-center justify-center rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors"
-                      title="Add"
+                      title={t('common.add')}
                     >
                       <Plus size={14} />
                     </button>
                   </form>
                   {customItems.length === 0 ? (
-                    <p className="text-xs text-text-muted py-4 text-center">No custom kaomoji yet.</p>
+                    <p className="text-xs text-text-muted py-4 text-center">{t('noteEditor.customEmpty')}</p>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {customItems.map((item) => (
@@ -178,7 +190,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
                               localStorage.setItem(CUSTOM_KAOMOJI_KEY, JSON.stringify(items))
                             }}
                             className="pr-1 text-text-muted hover:text-red-500"
-                            title="Remove"
+                            title={t('common.delete')}
                           >
                             <X size={12} />
                           </button>

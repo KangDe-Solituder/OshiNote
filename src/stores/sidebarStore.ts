@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 export const SIDEBAR_WIDTH = {
   collapsed: 64,
+  min: 160,
   standard: 200,
   wide: 248,
   max: 280,
@@ -9,92 +10,66 @@ export const SIDEBAR_WIDTH = {
 
 const STORAGE_KEY = 'oshinote.sidebar'
 
-interface SidebarState {
-  collapsed: boolean
+interface Preferences {
+  pinned: boolean
   width: number
   dragEnabled: boolean
   snapEnabled: boolean
-  toggle: () => void
-  setCollapsed: (v: boolean) => void
-  setWidth: (width: number) => void
+  wideLayout: boolean
+}
+
+interface SidebarState extends Preferences {
+  setPinned: (pinned: boolean) => void
+  setWideLayout: (wide: boolean) => void
   setDragEnabled: (enabled: boolean) => void
   setSnapEnabled: (enabled: boolean) => void
-  snapWidth: (width?: number) => void
+  setWidth: (width: number) => void
+  snapWidth: () => void
 }
 
-const initialState = loadSidebarState()
-
-export const useSidebarStore = create<SidebarState>((set, get) => ({
-  collapsed: initialState.collapsed,
-  width: initialState.width,
-  dragEnabled: initialState.dragEnabled,
-  snapEnabled: initialState.snapEnabled,
-  toggle: () => set((s) => {
-    const collapsed = !s.collapsed
-    saveSidebarState({ ...s, collapsed })
-    return { collapsed }
-  }),
-  setCollapsed: (collapsed) => set((s) => {
-    saveSidebarState({ ...s, collapsed })
-    return { collapsed }
-  }),
-  setWidth: (width) => set((s) => {
-    const nextWidth = clampSidebarWidth(width)
-    saveSidebarState({ ...s, width: nextWidth, collapsed: nextWidth <= SIDEBAR_WIDTH.collapsed })
-    return { width: nextWidth, collapsed: nextWidth <= SIDEBAR_WIDTH.collapsed }
-  }),
-  setDragEnabled: (dragEnabled) => set((s) => {
-    saveSidebarState({ ...s, dragEnabled })
-    return { dragEnabled }
-  }),
-  setSnapEnabled: (snapEnabled) => set((s) => {
-    saveSidebarState({ ...s, snapEnabled })
-    return { snapEnabled }
-  }),
-  snapWidth: (width) => set((s) => {
-    const targetWidth = width ?? get().width
-    const nextWidth = s.snapEnabled ? nearestSnapWidth(targetWidth) : clampSidebarWidth(targetWidth)
-    const collapsed = nextWidth <= SIDEBAR_WIDTH.collapsed
-    saveSidebarState({ ...s, width: nextWidth, collapsed })
-    return { width: nextWidth, collapsed }
-  }),
-}))
-
-function clampSidebarWidth(width: number): number {
-  return Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.collapsed, Math.round(width)))
+function clampWidth(width: number) {
+  return Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, Math.round(width)))
 }
 
-function nearestSnapWidth(width: number): number {
-  const targetWidth = clampSidebarWidth(width)
-  return [SIDEBAR_WIDTH.collapsed, SIDEBAR_WIDTH.standard, SIDEBAR_WIDTH.wide].reduce((best, candidate) => (
-    Math.abs(candidate - targetWidth) < Math.abs(best - targetWidth) ? candidate : best
-  ), SIDEBAR_WIDTH.standard)
-}
-
-function loadSidebarState() {
-  if (typeof localStorage === 'undefined') {
-    return { collapsed: false, width: SIDEBAR_WIDTH.standard, dragEnabled: true, snapEnabled: true }
-  }
-
+function loadPreferences(): Preferences {
+  let saved: Partial<Preferences> & { collapsed?: boolean } = {}
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Partial<Pick<SidebarState, 'collapsed' | 'width' | 'dragEnabled' | 'snapEnabled'>>
-    return {
-      collapsed: parsed.collapsed === true,
-      width: clampSidebarWidth(typeof parsed.width === 'number' ? parsed.width : SIDEBAR_WIDTH.standard),
-      dragEnabled: parsed.dragEnabled !== false,
-      snapEnabled: parsed.snapEnabled !== false,
-    }
-  } catch {
-    return { collapsed: false, width: SIDEBAR_WIDTH.standard, dragEnabled: true, snapEnabled: true }
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
+    if (data && typeof data === 'object') saved = data
+  } catch { /* Storage may be unavailable. */ }
+
+  // Older builds represented the icon rail with either a flag or a narrow width.
+  const width = typeof saved.width === 'number' ? saved.width : SIDEBAR_WIDTH.standard
+  return {
+    pinned: saved.pinned ?? (!saved.collapsed && width >= 132),
+    width: width < 132 ? SIDEBAR_WIDTH.standard : clampWidth(width),
+    dragEnabled: saved.dragEnabled !== false,
+    snapEnabled: saved.snapEnabled !== false,
+    wideLayout: saved.wideLayout !== false,
   }
 }
 
-function saveSidebarState(state: Pick<SidebarState, 'collapsed' | 'width' | 'dragEnabled' | 'snapEnabled'>) {
-  if (typeof localStorage === 'undefined') return
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    collapsed: state.collapsed,
-    width: state.width,
-    dragEnabled: state.dragEnabled,
-    snapEnabled: state.snapEnabled,
-  }))
-}
+export const useSidebarStore = create<SidebarState>((set, get) => {
+  function save(change: Partial<Preferences>) {
+    set(change)
+    const { pinned, width, dragEnabled, snapEnabled, wideLayout } = get()
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ pinned, width, dragEnabled, snapEnabled, wideLayout }))
+    } catch { /* Keep the session preferences even when storage is blocked. */ }
+  }
+
+  return {
+    ...loadPreferences(),
+    setPinned: pinned => save({ pinned }),
+    setWideLayout: wideLayout => save({ wideLayout }),
+    setDragEnabled: dragEnabled => save({ dragEnabled }),
+    setSnapEnabled: snapEnabled => save({ snapEnabled }),
+    setWidth: width => set({ width: clampWidth(width) }),
+    snapWidth: () => {
+      const { width, snapEnabled } = get()
+      const stops = [SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.standard, SIDEBAR_WIDTH.wide]
+      save({ width: snapEnabled ? stops.reduce((best, stop) =>
+        Math.abs(stop - width) < Math.abs(best - width) ? stop : best) : width })
+    },
+  }
+})

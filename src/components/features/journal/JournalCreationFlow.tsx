@@ -677,7 +677,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
 
       <AnimatePresence mode="wait">
         {step.id === 'setup' ? (
-          <motion.div key="setup" className="min-h-0 flex-1" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: motionSeconds, ease: 'easeOut' }}>
+          <motion.div key="setup" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: motionSeconds, ease: 'easeOut' }}>
             <JournalSetupStep
               oshis={oshis}
               selectedOshiId={selectedOshiId}

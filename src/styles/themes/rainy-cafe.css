@@ -1,4 +1,5 @@
-:root[data-theme="rainy-cafe"] {
+:root[data-theme="rainy-cafe"],
+.theme-sample[data-theme="rainy-cafe"] {
   --color-bg-primary: #F5F0EB;
   --color-bg-secondary: #EDE4DB;
   --color-bg-tertiary: #E0D5C7;

@@ -72,9 +72,9 @@ export function JournalSetupStep({
   ))
 
   return (
-    <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-5 lg:px-8">
-      <section className="mx-auto grid min-w-0 max-w-7xl gap-5">
-        <div className="grid min-w-0 gap-5 rounded-2xl border border-border-color bg-bg-secondary/45 p-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <main className="page-content">
+      <section className="journal-setup mx-auto grid min-w-0 max-w-[102rem] grid-cols-1 gap-5">
+        <div className="journal-setup-fields grid min-w-0 gap-5 rounded-2xl border border-border-color bg-bg-secondary/45 p-4">
           <div className="grid auto-rows-fr gap-x-4 gap-y-5 md:grid-cols-2">
             <label className="grid min-w-0 content-start gap-1.5 text-xs font-medium text-text-muted">
               {t('journalEditor.setup.oshi')}
@@ -105,13 +105,13 @@ export function JournalSetupStep({
           <div className="rounded-2xl border border-border-color bg-bg-primary/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t('journalCreate.preview')}</p>
-              {customized && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">{t('journalTemplates.customized')}</span>}
+              {customized && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-text-primary">{t('journalTemplates.customized')}</span>}
             </div>
             <EmptyPagePreview background={background} orientation={orientation} template={selectedTemplate} />
           </div>
         </div>
 
-        <section className="grid gap-3 rounded-xl border border-border-color p-4">
+        <section className="journal-template-options grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border-color p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-text-primary">{t('journalTemplates.startingLayout')}</p>
             <Button size="sm" onClick={onSaveTemplate}>{t('journalEdit.saveTemplate')}</Button>
@@ -130,7 +130,7 @@ export function JournalSetupStep({
               {reusableLayouts.map(template => <TemplateChoiceCard key={template.id} template={template} selected={templateId === template.id} onClick={() => onTemplateChange(template.id)} title={template.name || t(template.nameKey)} description={t('journalEdit.reuseHint')} />)}
             </div>
             {templateId?.startsWith('weekly-reflections-') && <label className="flex items-center gap-3 text-sm text-text-secondary">{t('journalEdit.weeklyCount')}<select value={templateId} onChange={event => onTemplateChange(event.target.value)} className={fieldClassName}>{[2, 3, 4, 5, 6].map(count => <option key={count} value={'weekly-reflections-' + count}>{count}</option>)}</select></label>}
-            <button type="button" onClick={() => setMoreTemplates(value => !value)} className="text-left text-xs text-accent">{t('journalEdit.moreTemplates')}</button>
+            <button type="button" aria-expanded={moreTemplates} onClick={() => setMoreTemplates(value => !value)} className="text-left text-xs text-accent">{t('journalEdit.moreTemplates')}</button>
             {moreTemplates && <div className="flex gap-3 overflow-x-auto pb-2">{JOURNAL_PAGE_TEMPLATES.filter(template => availableTemplateIds.includes(template.id)).filter(template => !template.id.startsWith('weekly-reflections')).map(template => <TemplateChoiceCard key={template.id} template={template} selected={templateId === template.id} onClick={() => onTemplateChange(template.id)} title={t(template.nameKey)} description={t(template.descriptionKey)} />)}</div>}
           </>}
         </section>
@@ -141,10 +141,11 @@ export function JournalSetupStep({
               <button
                 key={value}
                 type="button"
+                aria-pressed={orientation === value}
                 onClick={() => onOrientationChange(value)}
                 className={clsx(
                   'h-12 rounded-xl border px-3 text-sm font-semibold transition-colors',
-                  orientation === value ? 'border-accent bg-accent-soft text-accent' : 'border-border-color bg-bg-secondary text-text-secondary hover:border-border-hover'
+                  orientation === value ? 'border-accent bg-accent/10 text-text-primary' : 'border-border-color bg-bg-secondary text-text-secondary hover:border-border-hover'
                 )}
               >
                 {t(`journalCreate.orientation.${value}` as never)}
@@ -153,12 +154,13 @@ export function JournalSetupStep({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="journal-backgrounds grid grid-cols-2 gap-3">
           {JOURNAL_BACKGROUND_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => onBackgroundChange(preset.id)}
+              aria-pressed={background === preset.id}
               className={clsx(
                 'overflow-hidden rounded-xl border bg-bg-secondary text-left transition-colors hover:border-border-hover',
                 background === preset.id ? 'border-accent ring-2 ring-accent-soft' : 'border-border-color'
@@ -194,13 +196,14 @@ function TemplateChoiceCard({ template, selected, title, description, onClick }:
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={selected}
       className={clsx(
-        'h-[206px] w-52 shrink-0 snap-start overflow-hidden rounded-xl border bg-bg-secondary text-left transition-colors lg:w-auto',
+        'w-52 shrink-0 snap-start overflow-hidden rounded-xl border bg-bg-secondary text-left transition-colors',
         selected ? 'border-accent ring-2 ring-accent-soft' : 'border-border-color hover:border-border-hover'
       )}
     >
       <TemplateMiniPreview template={template} />
-      <span className="block h-[92px] overflow-hidden p-3">
+      <span className="block h-24 overflow-hidden p-3">
         <span className="block truncate text-sm font-semibold text-text-primary">{title}</span>
         <span className="mt-1 block max-h-8 overflow-hidden text-xs leading-4 text-text-muted">{description}</span>
       </span>

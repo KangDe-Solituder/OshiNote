@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import clsx from 'clsx'
 import { Flame } from 'lucide-react'
-import type { CalendarNote, Oshi } from '../../../types'
+import type { CalendarNote } from '../../../types'
 import {
   buildHeatmapGrid,
   buildMonthRows,
@@ -16,7 +16,7 @@ import {
 } from '../../../features/home/heatmapModel'
 import { fetchDailyActivity, fetchDayNotes } from '../../../features/schedule/scheduleService'
 import { toLocalDateKey } from '../../../features/schedule/scheduleModel'
-import { fetchAllOshis } from '../../../features/oshis/oshiService'
+import { useOshiStore } from '../../../stores/oshiStore'
 import { SelectMenu } from '../../ui/SelectMenu'
 import { MOTION_EASING, useMotionTiming } from '../themes/uiMotion'
 import { useI18n } from '../../../i18n/useI18n'
@@ -31,17 +31,17 @@ const CELL_LEVEL_CLASSES = [
 
 interface HoveredCell {
   cell: HeatmapCell
-  rect: DOMRect
+  target: HTMLElement
 }
 
-export function RecordHeatmap() {
+export function RecordHeatmap({ today }: { today: Date }) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const timing = useMotionTiming()
   const initialRange = getHeatmapRangeFromSearch(location.search)
   const [range, setRange] = useState<HeatmapRange>(initialRange)
-  const [oshis, setOshis] = useState<Oshi[]>([])
+  const oshis = useOshiStore(state => state.oshis)
   const [activity, setActivity] = useState<Map<string, { date: string; notes: number; illustrations: number; journalPages: number }>>(new Map())
   const [dayNotesCache, setDayNotesCache] = useState<Map<string, (CalendarNote & { oshi_id: string | null })[]>>(new Map())
   const [hovered, setHovered] = useState<HoveredCell | null>(null)
@@ -49,27 +49,22 @@ export function RecordHeatmap() {
   const sectionRef = useRef<HTMLElement>(null)
   const requestRef = useRef(0)
   const closeTimerRef = useRef<number | null>(null)
-  const todayKey = toLocalDateKey(new Date())
-
-  useEffect(() => {
-    fetchAllOshis().then(setOshis).catch(() => {})
-  }, [])
+  const todayKey = toLocalDateKey(today)
+  const startKey = getRangeStartKey(range, today)
 
   useEffect(() => {
     const requestId = ++requestRef.current
-    const startKey = getRangeStartKey(range, new Date())
     fetchDailyActivity(startKey, todayKey)
       .then((map) => {
         if (requestRef.current === requestId) setActivity(map)
       })
       .catch(() => {})
-  }, [range, todayKey])
+  }, [startKey, todayKey])
 
   useEffect(() => () => {
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
   }, [])
 
-  const startKey = getRangeStartKey(range, new Date())
   const weeks = useMemo(() => buildHeatmapGrid(activity, startKey, todayKey), [activity, startKey, todayKey])
   const monthRows = useMemo(() => buildMonthRows(activity, startKey, todayKey), [activity, startKey, todayKey])
   const monthLabels = useMemo(() => getColumnMonthLabels(weeks), [weeks])
@@ -83,8 +78,9 @@ export function RecordHeatmap() {
     }
     const cells = range === 'year' ? weeks.flat() : monthRows.flatMap((row) => row.cells)
     const cell = cells.find((candidate) => candidate.date === selectedDate)
-    const target = sectionRef.current?.querySelector<HTMLElement>(`[data-heatmap-date="${selectedDate}"]`)
-    if (cell && target) setSelected({ cell, rect: target.getBoundingClientRect() })
+    if (!cell || cell.total <= 0 || cell.future) return
+    const target = sectionRef.current?.querySelector<HTMLElement>(`[data-heatmap-date="${cell.date}"]`)
+    if (target) setSelected({ cell, target })
   }, [location.search, monthRows, range, weeks])
 
   useEffect(() => {
@@ -100,21 +96,30 @@ export function RecordHeatmap() {
       updateSelectionUrl(null)
     }
 
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setSelected(null)
+      setHovered(null)
+      updateSelectionUrl(null)
+    }
     document.addEventListener('pointerdown', handleOutsidePointerDown)
-    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown)
+      document.removeEventListener('keydown', handleEscape)
+    }
   })
 
   useEffect(() => {
     if (location.hash !== '#record-heatmap') return
-    const frame = window.requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ block: 'center' }))
+    const frame = window.requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ block: 'nearest' }))
     return () => window.cancelAnimationFrame(frame)
   }, [location.hash])
 
   function handleEnter(cell: HeatmapCell, target: HTMLElement) {
-    if (selected) return
+    if (selected || cell.total <= 0 || cell.future) return
     cancelClose()
-    ensureDayNotes(cell)
-    setHovered({ cell, rect: target.getBoundingClientRect() })
+    setHovered({ cell, target })
   }
 
   function handleSelect(cell: HeatmapCell, target: HTMLElement) {
@@ -126,17 +131,9 @@ export function RecordHeatmap() {
       updateSelectionUrl(null)
       return
     }
-    ensureDayNotes(cell)
     setHovered(null)
-    setSelected({ cell, rect: target.getBoundingClientRect() })
+    setSelected({ cell, target })
     updateSelectionUrl(cell.date)
-  }
-
-  function ensureDayNotes(cell: HeatmapCell) {
-    if (cell.total <= 0 || dayNotesCache.has(cell.date)) return
-    fetchDayNotes(cell.date)
-      .then((rows) => setDayNotesCache((current) => new Map(current).set(cell.date, rows)))
-      .catch(() => {})
   }
 
   function updateSelectionUrl(date: string | null) {
@@ -169,6 +166,13 @@ export function RecordHeatmap() {
   const localeTag = locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en-US'
   const displayed = selected || hovered
   const displayedNotes = displayed ? dayNotesCache.get(displayed.cell.date) : undefined
+  const noteDate = displayed?.cell.notes ? displayed.cell.date : null
+  useEffect(() => {
+    if (!noteDate || displayedNotes) return
+    fetchDayNotes(noteDate)
+      .then(rows => setDayNotesCache(current => new Map(current).set(noteDate, rows)))
+      .catch(() => {})
+  }, [noteDate, displayedNotes])
   const animated = timing.micro > 0
 
   return (
@@ -210,7 +214,7 @@ export function RecordHeatmap() {
             initial={animated ? { opacity: 0, y: 8 } : false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: timing.micro + 0.12, ease: MOTION_EASING.enter }}
+            transition={{ duration: animated ? timing.micro + 0.12 : 0, ease: MOTION_EASING.enter }}
           >
             <div className="mb-1.5 flex gap-[3px] text-[10px] leading-none text-text-muted">
               {monthLabels.map((label, index) => (
@@ -226,7 +230,7 @@ export function RecordHeatmap() {
                   className="flex min-w-0 flex-1 flex-col gap-[3px]"
                   initial={animated ? { opacity: 0, y: 5 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: timing.micro + 0.14, delay: Math.min(weekIndex * 0.007, 0.36), ease: MOTION_EASING.enter }}
+                  transition={animated ? { duration: timing.micro + 0.14, delay: Math.min(weekIndex * 0.007, 0.36), ease: MOTION_EASING.enter } : { duration: 0 }}
                 >
                   {week.map((cell) => (
                     <HeatmapDot
@@ -250,14 +254,14 @@ export function RecordHeatmap() {
             initial={animated ? { opacity: 0, y: 8 } : false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: timing.micro + 0.12, ease: MOTION_EASING.enter }}
+            transition={{ duration: animated ? timing.micro + 0.12 : 0, ease: MOTION_EASING.enter }}
           >
             {monthRows.map((row, rowIndex) => (
               <motion.div
                 key={row.monthKey}
                 initial={animated ? { opacity: 0, x: -10 } : false}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: timing.micro + 0.14, delay: rowIndex * 0.055, ease: MOTION_EASING.enter }}
+                transition={animated ? { duration: timing.micro + 0.14, delay: rowIndex * 0.055, ease: MOTION_EASING.enter } : { duration: 0 }}
               >
                 <MonthStrip
                   row={row}
@@ -320,6 +324,7 @@ function HeatmapDot({
       aria-label={`${cell.date}: ${cell.total}`}
       aria-pressed={selected}
       data-heatmap-date={cell.date}
+      disabled={!cell.total || cell.future}
       onMouseEnter={(event) => onEnter(cell, event.currentTarget)}
       onMouseLeave={onLeave}
       onFocus={(event) => onEnter(cell, event.currentTarget)}
@@ -366,6 +371,7 @@ function MonthStrip({
             aria-label={`${cell.date}: ${cell.total}`}
             aria-pressed={selectedDate === cell.date}
             data-heatmap-date={cell.date}
+            disabled={!cell.total || cell.future}
             onMouseEnter={(event) => onEnter(cell, event.currentTarget)}
             onMouseLeave={onLeave}
             onFocus={(event) => onEnter(cell, event.currentTarget)}
@@ -404,7 +410,22 @@ function HeatmapTooltip({
   onLeave: () => void
   t: ReturnType<typeof useI18n>['t']
 }) {
-  const { cell, rect } = hovered
+  const { cell, target } = hovered
+  const [rect, setRect] = useState(() => target.getBoundingClientRect())
+  useLayoutEffect(() => {
+    const reposition = () => setRect(target.getBoundingClientRect())
+    reposition()
+    const observer = new ResizeObserver(reposition)
+    observer.observe(target)
+    window.addEventListener('scroll', reposition, true)
+    window.addEventListener('resize', reposition)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', reposition, true)
+      window.removeEventListener('resize', reposition)
+    }
+  }, [target])
+  if (rect.bottom < 40 || rect.top > window.innerHeight) return null
   const dateLabel = new Intl.DateTimeFormat(localeTag, { month: 'numeric', day: 'numeric', weekday: 'short' }).format(
     new Date(`${cell.date}T00:00:00`)
   )

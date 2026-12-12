@@ -20,7 +20,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-10 shrink-0 items-center gap-2 border-b bg-bg-primary/80 px-2 backdrop-blur-md [border-color:var(--color-shell-border)]">
-      <DragRegion className="flex min-w-[176px] items-center gap-2 pl-0.5" title={t('window.drag')}>
+      <DragRegion className="flex min-w-[139px] items-center gap-2 pl-0.5" title={t('window.drag')}>
         <img src={appIconUrl} alt="" className="h-5 w-5 shrink-0 rounded-md" />
         <span className="truncate text-sm font-semibold text-text-primary">OshiNote</span>
       </DragRegion>

@@ -1,5 +1,6 @@
-import type { Editor } from '@tiptap/react'
-import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, Palette } from 'lucide-react'
+import { useEditorState, type Editor } from '@tiptap/react'
+import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, Palette, Highlighter, Ban } from 'lucide-react'
+import { useI18n } from '../../i18n/useI18n'
 import { EmojiPicker } from '../ui/EmojiPicker'
 import { useState, useRef, useEffect } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
@@ -25,8 +26,10 @@ function ToolBtn({ active, onClick, children, title }: { active?: boolean; onCli
       onMouseDown={keepEditorFocus}
       onClick={onClick}
       title={title}
-      className={`px-2.5 py-1.5 rounded text-sm transition-colors ${
-        active ? 'bg-accent-soft text-accent' : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary'
+      aria-label={title}
+      aria-pressed={active}
+      className={`grid h-8 w-8 place-items-center rounded-md text-sm transition-colors ${
+        active ? 'bg-accent/15 text-text-primary' : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary'
       }`}
     >
       {children}
@@ -35,55 +38,74 @@ function ToolBtn({ active, onClick, children, title }: { active?: boolean; onCli
 }
 
 export function EditorToolbar({ editor, onInsertEmoji }: EditorToolbarProps) {
-  const [showColor, setShowColor] = useState(false)
-  const [showHighlight, setShowHighlight] = useState(false)
-  const colorRef = useRef<HTMLDivElement>(null)
-  const highlightRef = useRef<HTMLDivElement>(null)
+  const { t } = useI18n()
+  const [palette, setPalette] = useState<'color' | 'highlight' | null>(null)
+  const paletteRef = useRef<HTMLDivElement>(null)
+  const formatting = useEditorState({
+    editor,
+    selector: ({ editor: ed }) => ({
+      bold: ed?.isActive('bold'),
+      italic: ed?.isActive('italic'),
+      underline: ed?.isActive('underline'),
+      strike: ed?.isActive('strike'),
+      fontSize: ed?.getAttributes('textStyle').fontSize ?? '',
+      fontFamily: ed?.getAttributes('textStyle').fontFamily ?? '',
+      color: ed?.getAttributes('textStyle').color,
+      highlight: ed?.getAttributes('highlight').color,
+    }),
+  })
 
   useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (colorRef.current && !colorRef.current.contains(e.target as Node)) setShowColor(false)
-      if (highlightRef.current && !highlightRef.current.contains(e.target as Node)) setShowHighlight(false)
+    if (!palette) return
+    function outside(event: PointerEvent) {
+      if (!paletteRef.current?.contains(event.target as Node)) setPalette(null)
     }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPalette(null)
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [palette])
 
-  if (!editor) return null
+  if (!editor || !formatting) return null
 
   return (
-    <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-border-color bg-bg-secondary/30 flex-wrap">
-      <ToolBtn active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} title="Bold">
+    <div className="editor-tools relative flex flex-wrap items-center gap-1 border-b border-border-color bg-bg-secondary/30 px-3 py-2">
+      <ToolBtn active={formatting.bold} onClick={() => editor.chain().focus().toggleBold().run()} title={t('noteEditor.bold')}>
         <Bold size={16} />
       </ToolBtn>
-      <ToolBtn active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} title="Italic">
+      <ToolBtn active={formatting.italic} onClick={() => editor.chain().focus().toggleItalic().run()} title={t('noteEditor.italic')}>
         <Italic size={16} />
       </ToolBtn>
-      <ToolBtn active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline">
+      <ToolBtn active={formatting.underline} onClick={() => editor.chain().focus().toggleUnderline().run()} title={t('noteEditor.underline')}>
         <UnderlineIcon size={16} />
       </ToolBtn>
-      <ToolBtn active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strikethrough">
+      <ToolBtn active={formatting.strike} onClick={() => editor.chain().focus().toggleStrike().run()} title={t('noteEditor.strike')}>
         <Strikethrough size={16} />
       </ToolBtn>
 
       <div className="w-px h-5 bg-border-color mx-1" />
 
       <SelectMenu
-        value=""
+        value={formatting.fontSize}
         onChange={(value) => {
           if (value) editor.chain().focus().setFontSize(value).run()
         }}
         options={FONT_SIZES.map((size) => ({ value: size, label: size }))}
-        placeholder="Size"
-        ariaLabel="Font size"
+        placeholder={t('journalCreate.detail.fontSize')}
+        ariaLabel={t('journalCreate.detail.fontSize')}
         size="sm"
-        buttonClassName="rounded-lg bg-transparent"
-        menuClassName="w-[104px]"
+        buttonClassName="w-full !min-w-0 !gap-1 !border-transparent !bg-transparent !px-2 hover:!bg-bg-tertiary"
+        className="w-[6.2rem]"
         preserveFocusOnMouseDown
       />
 
       <SelectMenu
-        value=""
+        value={formatting.fontFamily}
         onChange={(value) => {
           if (value) editor.chain().focus().setFontFamily(value).run()
         }}
@@ -94,70 +116,56 @@ export function EditorToolbar({ editor, onInsertEmoji }: EditorToolbarProps) {
           { value: 'monospace', label: 'Mono' },
           { value: 'cursive', label: 'Cursive' },
         ]}
-        placeholder="Font"
-        ariaLabel="Font family"
+        placeholder={t('journalCreate.detail.fontFamily')}
+        ariaLabel={t('journalCreate.detail.fontFamily')}
         size="sm"
-        buttonClassName="rounded-lg bg-transparent"
-        menuClassName="w-[148px]"
+        buttonClassName="w-full !min-w-0 !gap-1 !border-transparent !bg-transparent !px-2 hover:!bg-bg-tertiary"
+        className="w-[7.5rem]"
         preserveFocusOnMouseDown
       />
 
       <div className="w-px h-5 bg-border-color mx-1" />
 
-      <div ref={colorRef} className="relative">
-        <button
-          type="button"
-          onMouseDown={keepEditorFocus}
-          onClick={() => setShowColor(!showColor)}
-          className="px-2.5 py-1.5 rounded text-sm text-text-secondary hover:bg-bg-tertiary transition-colors flex items-center gap-1"
-        >
-          <Palette size={14} />
-          <span className="text-xs">Color</span>
-        </button>
-        {showColor && (
-          <div className="absolute top-full mt-1 left-0 p-2 bg-bg-primary border border-border-color rounded-xl shadow-xl z-50 flex gap-1">
-            {COLORS.map((color) => (
+      <div ref={paletteRef} className="editor-palette flex items-center gap-1">
+        {(['color', 'highlight'] as const).map(mode => {
+          const Icon = mode === 'color' ? Palette : Highlighter
+          const label = mode === 'color' ? t('journalCreate.detail.textColor') : t('noteEditor.highlight')
+          return (
+            <button key={mode} type="button" onMouseDown={keepEditorFocus}
+              title={label} aria-label={label} aria-expanded={palette === mode}
+              onClick={() => setPalette(palette === mode ? null : mode)}
+              className="grid h-8 w-8 place-content-center gap-0.5 rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary aria-expanded:bg-accent/15">
+              <Icon size={16} />
+              <span className="h-0.5 rounded bg-current" style={{ backgroundColor: formatting[mode] }} />
+            </button>
+          )
+        })}
+        {palette && (
+          <div className="absolute right-3 top-full z-50 mt-1 grid grid-cols-[repeat(6,max-content)] gap-2 rounded-xl border border-border-color bg-bg-primary p-3 shadow-e2">
+            {(palette === 'color' ? [...COLORS, 'transparent'] : HIGHLIGHTS).map(color => (
               <button
+                type="button"
                 key={color}
-                onMouseDown={keepEditorFocus}
-                onClick={() => { editor.chain().focus().setColor(color === '#000000' ? color : color).run(); setShowColor(false) }}
-                className="w-6 h-6 rounded-full border border-border-color"
-                style={{ backgroundColor: color }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div ref={highlightRef} className="relative">
-        <button
-          type="button"
-          onMouseDown={keepEditorFocus}
-          onClick={() => setShowHighlight(!showHighlight)}
-          className="px-2.5 py-1.5 rounded text-sm text-text-secondary hover:bg-bg-tertiary transition-colors"
-        >
-          <span className="text-xs">Highlight</span>
-        </button>
-        {showHighlight && (
-          <div className="absolute top-full mt-1 left-0 p-2 bg-bg-primary border border-border-color rounded-xl shadow-xl z-50 flex gap-1">
-            {HIGHLIGHTS.map((color) => (
-              <button
-                key={color}
+                aria-label={color === 'transparent' ? t('common.clear') : color}
                 onMouseDown={keepEditorFocus}
                 onClick={() => {
-                  if (color === 'transparent') editor.chain().focus().unsetHighlight().run()
-                  else editor.chain().focus().toggleHighlight({ color }).run()
-                  setShowHighlight(false)
+                  const chain = editor.chain().focus()
+                  if (palette === 'color') {
+                    if (color === 'transparent') chain.unsetColor().run()
+                    else chain.setColor(color).run()
+                  } else if (color === 'transparent') chain.unsetHighlight().run()
+                  else chain.setHighlight({ color }).run()
+                  setPalette(null)
                 }}
-                className={`w-6 h-6 rounded-full border border-border-color ${color === 'transparent' ? 'bg-white' : ''}`}
-                style={{ backgroundColor: color === 'transparent' ? 'white' : color }}
-              />
+                className="grid h-6 w-6 place-items-center rounded-full border border-border-hover hover:ring-2 hover:ring-accent"
+                style={{ backgroundColor: color }}
+              >
+                {color === 'transparent' && <Ban size={15} />}
+              </button>
             ))}
           </div>
         )}
       </div>
-
-      <div className="w-px h-5 bg-border-color mx-1" />
 
       <EmojiPicker onSelect={onInsertEmoji} />
     </div>

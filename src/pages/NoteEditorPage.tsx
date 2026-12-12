@@ -178,7 +178,7 @@ export function NoteEditorPage() {
 
   async function handleDelete() {
     if (!note) return
-    if (!confirm('Delete this note?')) return
+    if (!confirm(t('noteEditor.deleteConfirm'))) return
     await deleteNote(note.id)
     protection.allow()
     markSaved()
@@ -199,7 +199,7 @@ export function NoteEditorPage() {
   async function handleCreateArchive(event?: React.FormEvent) {
     event?.preventDefault()
     if (!selectedOshiId) {
-      setArchiveError('Select an oshi first.')
+      setArchiveError(t('journalEditor.setup.chooseOshi'))
       return
     }
     const name = newArchiveName.trim()
@@ -260,7 +260,7 @@ export function NoteEditorPage() {
         return false
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        setImageError('Each image must be 5 MB or smaller.')
+        setImageError(t('noteEditor.imageSize'))
         return false
       }
       return true
@@ -323,14 +323,14 @@ export function NoteEditorPage() {
         <Link
           to={backTo}
           className="rounded-lg p-2 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary"
-          title="Back"
+          title={t('topbar.back')}
         >
           <ArrowLeft size={22} />
         </Link>
 
         <div className="min-w-0 flex-1">
           <input
-            placeholder="Note title..."
+            placeholder={t('noteEditor.title')}
             value={title}
             onChange={(e) => {
               setTitle(e.target.value)
@@ -346,7 +346,8 @@ export function NoteEditorPage() {
           className={`rounded-xl p-2.5 transition-colors ${
             favorite ? 'bg-yellow-500/15 text-yellow-400' : 'text-text-muted hover:bg-bg-secondary hover:text-text-primary'
           }`}
-          title="Favorite"
+          aria-pressed={favorite}
+          title={t('journalCreate.filter.favorite')}
         >
           <Star size={20} fill={favorite ? 'currentColor' : 'none'} />
         </button>
@@ -354,38 +355,38 @@ export function NoteEditorPage() {
           <button
             onClick={handleDelete}
             className="rounded-xl p-2.5 text-text-muted transition-colors hover:bg-red-500/10 hover:text-red-400"
-            title="Delete"
+            title={t('common.delete')}
           >
             <Trash2 size={20} />
           </button>
         )}
         <Button onClick={handleSave} disabled={saving} className="rounded-2xl px-5">
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? t('noteEditor.saving') : t('common.save')}
         </Button>
       </header>
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} transition-[padding] duration-300 ease-out`}>
+      <div className="note-workspace relative flex min-h-0 flex-1 overflow-hidden">
+        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} transition-[padding] duration-[var(--ui-motion-duration)] ease-out`}>
           <div className={PAGE_READING_FRAME_CLASS}>
             {images.length > 0 && (
               <section className="mb-7 overflow-hidden rounded-2xl border border-border-color bg-bg-secondary/25">
                 <div className="relative aspect-[16/6] min-h-52 overflow-hidden bg-bg-tertiary">
-                  <img src={images[0]} alt="Note visual lead" className="h-full w-full object-cover" />
+                  <img src={images[0]} alt={t('noteEditor.attachments')} className="h-full w-full object-cover" />
                   <button
                     type="button"
                     onClick={() => imageInputRef.current?.click()}
                     className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-xl border border-white/30 bg-black/45 px-3 py-2 text-sm text-white backdrop-blur transition-colors hover:bg-black/60"
                   >
                     <ImagePlus size={16} />
-                    Add image
+                    {t('noteEditor.addImage')}
                   </button>
                 </div>
               </section>
             )}
 
             <section className="relative overflow-hidden rounded-2xl border border-border-color bg-bg-primary/70 shadow-sm shadow-black/5">
-              <div className="relative h-[calc(100vh-184px)] min-h-[560px]">
+              <div className="relative h-[calc(100vh-2.5rem-82px-2*var(--page-block-gap))] min-h-[420px]">
                 <TipTapEditor
                   key={isNew ? 'new' : note?.id}
                   content={editorContent}
@@ -393,8 +394,8 @@ export function NoteEditorPage() {
                     <div className="border-b border-border-color bg-bg-secondary/10 px-4 py-3">
                       <MetaSummary
                         createdAt={createdAt}
-                        oshiName={selectedOshi?.name || 'No Oshi'}
-                        archiveName={selectedArchive?.name || 'Unfiled'}
+                        oshiName={selectedOshi?.name || t('notes.unassignedOshi')}
+                        archiveName={selectedArchive?.name || t('common.unfiled')}
                         sourceUrl={sourceUrl}
                         hasSourceUrl={Boolean(openedUrl)}
                         textStats={textStats}
@@ -423,7 +424,7 @@ export function NoteEditorPage() {
         </main>
 
         <aside
-          className={`relative min-h-0 shrink-0 border-l border-border-color bg-bg-secondary/20 transition-[width] duration-300 ease-out ${
+          className={`note-details relative min-h-0 shrink-0 border-l border-border-color bg-bg-secondary/20 transition-[width] duration-[var(--ui-motion-duration)] ease-out ${
             detailsOpen ? 'w-[360px]' : 'w-0'
           }`}
         >
@@ -431,13 +432,14 @@ export function NoteEditorPage() {
             type="button"
             onClick={() => setDetailsOpen((open) => !open)}
             className="absolute left-0 top-7 z-20 flex h-11 w-8 -translate-x-full items-center justify-center rounded-l-2xl border border-r-0 border-border-color bg-bg-primary text-text-muted shadow-sm transition-colors hover:text-accent"
-            title={detailsOpen ? 'Hide details' : 'Show details'}
-            aria-label={detailsOpen ? 'Hide details' : 'Show details'}
+            aria-expanded={detailsOpen}
+            title={t(detailsOpen ? 'nav.collapseSection' : 'nav.expandSection', { title: t('noteEditor.details') })}
+            aria-label={t('noteEditor.details')}
           >
             {detailsOpen ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
           </button>
 
-          <div className="h-full w-[360px] overflow-y-auto p-7">
+          <div inert={!detailsOpen} className="h-full w-[360px] overflow-y-auto p-5">
             <div className="space-y-4">
               <DetailsPanel
                 selectedOshiId={selectedOshiId}
@@ -527,7 +529,7 @@ function MetaSummary({ createdAt, oshiName, archiveName, sourceUrl, hasSourceUrl
       <MetaChip icon={<CalendarClock size={15} />} label={formatDateTimeChip(createdAt)} />
       <MetaChip icon={<FolderOpen size={15} />} label={archiveName} />
       <MetaChip icon={<UserRound size={15} />} label={oshiName} />
-      {sourceUrl && <MetaChip icon={<Link2 size={15} />} label={hasSourceUrl ? formatUrlHost(sourceUrl) : 'Invalid URL'} />}
+      {sourceUrl && <MetaChip icon={<Link2 size={15} />} label={hasSourceUrl ? formatUrlHost(sourceUrl) : t('noteEditor.invalidUrl')} />}
       <MetaChip icon={<Hash size={15} />} label={t('notes.stats.characters', { count: textStats.characters })} />
       <MetaChip icon={<FileText size={15} />} label={t('notes.stats.words', { count: textStats.words })} />
     </div>
@@ -536,7 +538,7 @@ function MetaSummary({ createdAt, oshiName, archiveName, sourceUrl, hasSourceUrl
 
 function MetaChip({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-border-color bg-bg-secondary/50 px-3 py-1.5 text-text-secondary">
+    <span className="inline-flex max-w-full items-center gap-1.5 px-1 py-1 text-xs text-text-secondary">
       <span className="shrink-0 text-text-muted">{icon}</span>
       <span className="truncate">{label}</span>
     </span>
@@ -574,33 +576,33 @@ interface DetailsPanelProps {
 function DetailsPanel(props: DetailsPanelProps) {
   const { t } = useI18n()
   return (
-    <Panel title="Details">
-      <FieldLabel icon={<UserRound size={15} />} label="Oshi">
+    <Panel title={t('noteEditor.details')}>
+      <FieldLabel icon={<UserRound size={15} />} label={t('journalEditor.setup.oshi')}>
         <SelectMenu
           value={props.selectedOshiId}
           onChange={props.onOshiChange}
           options={[
-            { value: '', label: 'No Oshi' },
+            { value: '', label: t('notes.unassignedOshi') },
             ...props.oshis.map((oshi) => ({ value: oshi.id, label: oshi.name })),
           ]}
-          ariaLabel="Oshi"
+          ariaLabel={t('journalEditor.setup.oshi')}
           className="w-full"
           buttonClassName="w-full rounded-xl text-text-primary"
           menuClassName="w-full"
         />
       </FieldLabel>
 
-      <FieldLabel icon={<FolderOpen size={15} />} label="Archive">
+      <FieldLabel icon={<FolderOpen size={15} />} label={t('calendar.archiveLabel')}>
         <div className="flex gap-2">
           <SelectMenu
             value={props.archiveId}
             onChange={props.onArchiveChange}
             disabled={!props.selectedOshiId}
             options={[
-              { value: '', label: 'Unfiled' },
+              { value: '', label: t('common.unfiled') },
               ...props.archives.map((archive) => ({ value: archive.id, label: archive.name })),
             ]}
-            ariaLabel="Archive"
+            ariaLabel={t('calendar.archiveLabel')}
             className="min-w-0 flex-1"
             buttonClassName="w-full rounded-xl text-text-primary"
             menuClassName="w-full"
@@ -610,7 +612,7 @@ function DetailsPanel(props: DetailsPanelProps) {
             onClick={props.onShowAddArchive}
             disabled={!props.selectedOshiId}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
-            title="Add archive"
+            title={t('notes.archive.create')}
           >
             <Plus size={16} />
           </button>
@@ -622,14 +624,14 @@ function DetailsPanel(props: DetailsPanelProps) {
           <input
             value={props.newArchiveName}
             onChange={(e) => props.onNewArchiveNameChange(e.target.value)}
-            placeholder="New archive..."
+            placeholder={t('notes.archive.namePlaceholder')}
             autoFocus
             className={fieldClassName}
           />
-          <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted hover:text-accent" title="Create archive">
+          <button type="submit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted hover:text-accent" title={t('notes.archive.create')}>
             <Check size={16} />
           </button>
-          <button type="button" onClick={props.onCancelCreateArchive} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted hover:text-text-primary" title="Cancel">
+          <button type="button" onClick={props.onCancelCreateArchive} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted hover:text-text-primary" title={t('common.cancel')}>
             <X size={16} />
           </button>
         </form>
@@ -651,7 +653,7 @@ function DetailsPanel(props: DetailsPanelProps) {
             type="url"
             value={props.sourceUrl}
             onChange={(e) => props.onSourceUrlChange(e.target.value)}
-            placeholder="Stream URL..."
+            placeholder={t('noteEditor.streamUrl')}
             className={fieldClassName}
           />
           <button
@@ -659,7 +661,7 @@ function DetailsPanel(props: DetailsPanelProps) {
             onClick={props.onOpenSourceUrl}
             disabled={!props.openedUrl}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-color text-text-muted transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
-            title="Open stream URL"
+            title={t('noteEditor.openUrl')}
           >
             <ExternalLink size={16} />
           </button>
@@ -691,20 +693,20 @@ function TagsPanel({ tags, tagInput, suggestions, onTagInputChange, onAddTag, on
     .slice(0, 5)
 
   return (
-    <Panel title="Tags">
+    <Panel title={t('nav.tags')}>
       <div className="flex flex-wrap gap-2">
         {tags.map((tag) => (
           <span key={tag} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">
             <span className="truncate">{tag}</span>
-            <button type="button" onClick={() => onRemoveTag(tag)} className="rounded-full p-0.5 hover:bg-accent/10" title={`Remove ${tag}`}>
+            <button type="button" onClick={() => onRemoveTag(tag)} className="rounded-full p-0.5 hover:bg-accent/10" title={`${t('common.delete')} ${tag}`}>
               <X size={12} />
             </button>
           </span>
         ))}
-        {tags.length === 0 && <p className="text-sm text-text-muted">No tags yet.</p>}
+        {tags.length === 0 && <p className="text-sm text-text-muted">{t('tags.empty.title')}</p>}
       </div>
       <input
-        placeholder="Add tag and press Enter..."
+        placeholder={t('noteEditor.tagHint')}
         value={tagInput}
         onChange={(e) => onTagInputChange(e.target.value)}
         onKeyDown={onAddTag}
@@ -741,8 +743,9 @@ interface AttachmentsPanelProps {
 }
 
 function AttachmentsPanel({ images, imageError, imageInputRef, onAddImages, onRemoveImage }: AttachmentsPanelProps) {
+  const { t } = useI18n()
   return (
-    <Panel title="Attachments">
+    <Panel title={t('noteEditor.attachments')}>
       <input
         ref={imageInputRef}
         type="file"
@@ -754,12 +757,12 @@ function AttachmentsPanel({ images, imageError, imageInputRef, onAddImages, onRe
       <div className="grid grid-cols-3 gap-2">
         {images.map((image, index) => (
           <div key={`${image.slice(0, 48)}-${index}`} className="group relative aspect-square overflow-hidden rounded-xl border border-border-color bg-bg-tertiary">
-            <img src={image} alt={`Note attachment ${index + 1}`} className="h-full w-full object-cover" />
+            <img src={image} alt={`${t('noteEditor.attachments')} ${index + 1}`} className="h-full w-full object-cover" />
             <button
               type="button"
               onClick={() => onRemoveImage(index)}
               className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
-              title="Remove image"
+              title={t('noteEditor.removeImage')}
             >
               <X size={13} />
             </button>
@@ -771,7 +774,7 @@ function AttachmentsPanel({ images, imageError, imageInputRef, onAddImages, onRe
           className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color text-sm text-text-muted transition-colors hover:border-accent hover:text-accent"
         >
           <ImagePlus size={20} />
-          Add
+          {t('common.add')}
         </button>
       </div>
       {imageError && <p className="text-xs text-red-400">{imageError}</p>}

@@ -84,7 +84,7 @@ export async function fetchNotesByOshi(oshiId: string, params: SearchParams): Pr
     bindings
   )
   const rows = await db.select<NoteRow[]>(
-    `SELECT n.* FROM notes n WHERE ${where} ORDER BY n.created_at DESC LIMIT ? OFFSET ?`,
+    `SELECT n.* FROM notes n WHERE ${where} ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?`,
     [...bindings, params.pageSize, offset]
   )
 
@@ -246,7 +246,7 @@ export async function fetchAllNotes(params: GlobalNoteSearchParams): Promise<{ n
      LEFT JOIN oshis o ON o.id = n.oshi_id
      LEFT JOIN archives a ON a.id = n.archive_id
      ${where}
-     ORDER BY ${orderBy}
+     ORDER BY ${orderBy}, n.id DESC
      LIMIT ? OFFSET ?`,
     [...bindings, params.pageSize, offset]
   )
@@ -296,13 +296,14 @@ export async function fetchRecentNotes(limit = 6): Promise<Note[]> {
   return rows.map(deserializeNote)
 }
 
-export async function fetchRecentNotesByOshi(oshiId: string, limit = 6): Promise<Note[]> {
+export type OshiNotePreview = Pick<Note, 'id' | 'title' | 'plain_text' | 'updated_at'>
+
+export async function fetchRecentNotesByOshi(oshiId: string, limit = 6): Promise<OshiNotePreview[]> {
   const db = await getDb()
-  const rows = await db.select<NoteRow[]>(
-    'SELECT * FROM notes WHERE oshi_id = ? ORDER BY updated_at DESC, created_at DESC LIMIT ?',
+  return db.select<OshiNotePreview[]>(
+    'SELECT id, title, substr(plain_text, 1, 180) AS plain_text, updated_at FROM notes WHERE oshi_id = ? ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT ?',
     [oshiId, limit]
   )
-  return rows.map(deserializeNote)
 }
 
 export async function searchNotes(oshiId: string, params: SearchParams): Promise<{ notes: Note[]; total: number }> {

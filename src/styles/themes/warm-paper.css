@@ -1,4 +1,5 @@
-:root[data-theme="warm-paper"] {
+:root[data-theme="warm-paper"],
+.theme-sample[data-theme="warm-paper"] {
   --color-bg-primary: #FAF8F4;
   --color-bg-secondary: #F2EEE7;
   --color-bg-tertiary: #E9E2D7;

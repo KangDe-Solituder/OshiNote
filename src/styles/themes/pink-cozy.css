@@ -1,4 +1,5 @@
-:root[data-theme="pink-cozy"] {
+:root[data-theme="pink-cozy"],
+.theme-sample[data-theme="pink-cozy"] {
   --color-bg-primary: #FFF5F5;
   --color-bg-secondary: #FFE4E6;
   --color-bg-tertiary: #FCE7F3;

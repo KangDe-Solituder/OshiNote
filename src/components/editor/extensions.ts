@@ -1,4 +1,6 @@
 import StarterKit from '@tiptap/starter-kit'
+import { translate } from '../../i18n/translations'
+import { useLanguageStore } from '../../stores/languageStore'
 import Underline from '@tiptap/extension-underline'
 import { TextStyle } from '@tiptap/extension-text-style'
 import Color from '@tiptap/extension-color'
@@ -48,6 +50,7 @@ const FontSize = Extension.create({
 export const editorExtensions = [
   StarterKit.configure({
     code: false,
+    underline: false,
     heading: { levels: [1, 2, 3] },
   }),
   Underline,
@@ -56,5 +59,5 @@ export const editorExtensions = [
   Highlight.configure({ multicolor: true }),
   FontFamily,
   FontSize,
-  Placeholder.configure({ placeholder: 'Write your thoughts about your oshi...' }),
+  Placeholder.configure({ placeholder: () => translate(useLanguageStore.getState().locale, 'noteEditor.placeholder') }),
 ]

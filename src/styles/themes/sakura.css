@@ -1,4 +1,5 @@
-:root[data-theme="sakura"] {
+:root[data-theme="sakura"],
+.theme-sample[data-theme="sakura"] {
   --color-bg-primary: #FFF0F5;
   --color-bg-secondary: #FFE4EC;
   --color-bg-tertiary: #FFD6E8;

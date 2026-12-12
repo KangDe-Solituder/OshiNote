@@ -1,4 +1,5 @@
 import { UiHint } from '../components/ui/UiHint'
+import clsx from 'clsx'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -53,6 +54,7 @@ export function JournalHomePage() {
   const [items, setItems] = useState<JournalShelfItem[]>([])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<'all' | JournalShelfItem['kind']>('all')
   const [viewMode, setViewMode] = useState<ShelfViewMode>('grid')
   const [openedItem, setOpenedItem] = useState<JournalShelfItem | null>(null)
   const [newChoiceOpen, setNewChoiceOpen] = useState(false)
@@ -108,14 +110,21 @@ export function JournalHomePage() {
 
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase()
-    if (!normalized) return items
     return items.filter((item) => {
+      if (kind !== 'all' && item.kind !== kind) return false
+      if (!normalized) return true
       const title = item.kind === 'book' ? item.book.title : item.page.title
       const date = item.kind === 'book' ? item.book.date_label : item.page.date_label
       const description = item.kind === 'book' ? item.book.description : item.page.description
       return [title, date, description, item.oshi.name].some((value) => value.toLowerCase().includes(normalized))
     })
-  }, [items, query])
+  }, [items, query, kind])
+  const bookCount = items.filter(item => item.kind === 'book').length
+  const filters = [
+    { id: 'all', label: t('common.all'), count: items.length },
+    { id: 'book', label: t('journalHome.books'), count: bookCount },
+    { id: 'postcard', label: t('journalHome.loosePages'), count: items.length - bookCount },
+  ] as const
 
   async function handleOpenItem(item: JournalShelfItem) {
     if (item.kind === 'postcard') {
@@ -221,7 +230,7 @@ export function JournalHomePage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg-primary text-text-primary">
       <header className={`${PAGE_HEADER_CLASS} gap-3`}>
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
           <BookOpen size={23} />
         </div>
         <div className="min-w-0 flex-1">
@@ -244,23 +253,36 @@ export function JournalHomePage() {
 
       <main className={`${PAGE_CONTENT_CLASS} min-h-0`}>
         <div className={PAGE_WIDE_FRAME_CLASS}>
-        <div className="mb-8 flex flex-wrap items-center gap-3">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] flex-1 sm:max-w-xl lg:max-w-2xl">
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
             <input
+              type="search"
+              aria-label={t('journalHome.search')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="w-full rounded-2xl border border-border-color bg-bg-card py-3 pl-11 pr-4 text-sm text-text-primary shadow-sm outline-none transition-shadow placeholder:text-text-muted focus:ring-2 focus:ring-accent-soft/40"
               placeholder={t('journalHome.search')}
             />
           </div>
-          <button type="button" className="rounded-2xl border border-border-color bg-bg-card px-5 py-3 text-sm font-semibold text-accent shadow-sm">
-            {t('common.all')}
-          </button>
+          <div className="flex flex-wrap gap-1 rounded-xl bg-bg-secondary p-1">
+            {filters.map(filter => (
+              <button key={filter.id} type="button" aria-pressed={kind === filter.id} onClick={() => setKind(filter.id)}
+                className={clsx('flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
+                  kind === filter.id ? 'bg-bg-card font-semibold text-text-primary shadow-e1' : 'text-text-secondary hover:text-accent')}>
+                {filter.label}<span className="text-xs tabular-nums text-text-secondary">{filter.count}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {initialLoading ? (
           <PageLoadingState label={t('common.loading')} layout={viewMode === 'list' ? 'rows' : 'cards'} />
+        ) : items.length > 0 && filteredItems.length === 0 ? (
+          <div className="py-16 text-center">
+            <p role="status" className="mb-4 text-text-secondary">{t('journalHome.noMatches')}</p>
+            <Button variant="secondary" onClick={() => { setQuery(''); setKind('all') }}>{t('journalHome.reset')}</Button>
+          </div>
         ) : filteredItems.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-border-color bg-bg-secondary/25 px-6 py-16 text-center">
             <BookOpen size={42} className="mx-auto mb-3 text-accent" />
@@ -297,7 +319,7 @@ export function JournalHomePage() {
                 <button
                   type="button"
                   onClick={openNewChoice}
-                  className="flex aspect-[0.68] w-full max-w-[220px] flex-col items-center justify-center rounded-2xl bg-bg-secondary/20 text-accent transition-colors hover:bg-bg-secondary/40"
+                  className="flex aspect-[0.68] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border-hover bg-bg-secondary/20 text-accent transition-colors hover:border-accent hover:bg-bg-secondary/40"
                 >
                   <Plus size={30} />
                   <span className="mt-4 text-sm font-semibold">{t('journalHome.new')}</span>
@@ -415,9 +437,10 @@ export function JournalHomePage() {
                 {BOOK_COVER_STYLES.map((style) => (
                   <button
                     key={style}
+                    aria-pressed={bookDraft.coverStyle === style}
                     type="button"
                     onClick={() => setBookDraft((current) => ({ ...current, coverStyle: style }))}
-                    className={`h-10 rounded-xl border px-3 text-sm font-semibold transition-colors ${bookDraft.coverStyle === style ? 'border-accent bg-accent-soft text-accent' : 'border-border-color bg-bg-card text-text-secondary hover:border-border-hover'}`}
+                    className={`h-10 rounded-xl border px-3 text-sm font-semibold transition-colors ${bookDraft.coverStyle === style ? 'border-accent bg-accent/10 text-text-primary' : 'border-border-color bg-bg-card text-text-secondary hover:border-border-hover'}`}
                   >
                     {t(`journalHome.coverStyle.${style}` as never)}
                   </button>
@@ -430,9 +453,10 @@ export function JournalHomePage() {
                 {BOOK_COVER_DECORATIONS.map((decoration) => (
                   <button
                     key={decoration}
+                    aria-pressed={bookDraft.coverDecoration === decoration}
                     type="button"
                     onClick={() => setBookDraft((current) => ({ ...current, coverDecoration: decoration }))}
-                    className={`h-10 rounded-xl border px-3 text-sm font-semibold transition-colors ${bookDraft.coverDecoration === decoration ? 'border-accent bg-accent-soft text-accent' : 'border-border-color bg-bg-card text-text-secondary hover:border-border-hover'}`}
+                    className={`h-10 rounded-xl border px-3 text-sm font-semibold transition-colors ${bookDraft.coverDecoration === decoration ? 'border-accent bg-accent/10 text-text-primary' : 'border-border-color bg-bg-card text-text-secondary hover:border-border-hover'}`}
                   >
                     {t(`journalHome.coverDecoration.${decoration}` as never)}
                   </button>
@@ -474,7 +498,7 @@ function ShelfGridCard({
   t: ReturnType<typeof useI18n>['t']
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const title = item.kind === 'book' ? item.book.title : item.page.title || 'Page'
+  const title = (item.kind === 'book' ? item.book.title : item.page.title) || t('common.untitled')
   const date = item.kind === 'book'
     ? item.book.date_label || item.book.created_at.slice(0, 4)
     : item.page.date_label || item.page.created_at.slice(0, 4)
@@ -482,12 +506,12 @@ function ShelfGridCard({
 
   return (
     <motion.div
-      initial={entrancePlayed ? false : { opacity: 0 }}
+      initial={entrancePlayed || !motionSeconds ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: motionSeconds, delay: entrancePlayed ? 0 : Math.min(index * 0.012, 0.06), ease: 'easeOut' }}
-      className="group relative w-full max-w-[220px]"
+      transition={{ duration: motionSeconds, delay: entrancePlayed || !motionSeconds ? 0 : Math.min(index * 0.012, 0.06), ease: 'easeOut' }}
+      className="group relative min-w-0"
     >
-      <motion.button type="button" onClick={onOpen} whileHover={{ y: -2 }} whileTap={{ scale: 0.99 }} className="block w-full text-left">
+      <motion.button type="button" aria-label={title} onClick={onOpen} whileHover={motionSeconds ? { y: -3 } : undefined} whileTap={motionSeconds ? { scale: 0.99 } : undefined} className="block w-full text-left">
         {item.kind === 'book' ? <BookCover book={item.book} /> : <LoosePageCover page={item.page} />}
       </motion.button>
       <button
@@ -507,7 +531,7 @@ function ShelfGridCard({
             initial={{ opacity: 0, y: -4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.12, ease: 'easeOut' }}
+            transition={{ duration: motionSeconds, ease: 'easeOut' }}
             className="absolute right-3 top-12 z-30 w-48 rounded-xl border border-border-color bg-bg-primary p-1.5 shadow-xl"
             onClick={(event) => event.stopPropagation()}
           >
@@ -572,15 +596,18 @@ function ShelfGridCard({
       </AnimatePresence>
       <div className="mt-3">
         <h3 className="truncate text-sm font-semibold text-text-primary">{title}</h3>
-        <p className="mt-1 text-xs text-accent">{date}</p>
-        <p className="mt-1 text-xs text-accent">{pages} page{pages === 1 ? '' : 's'}</p>
+        <p className="mt-1 flex items-center justify-between gap-2 text-xs text-text-secondary">
+          <span className="truncate">{date}</span>
+          <span className="shrink-0">{item.kind === 'book' ? t('journalHome.pageCount', { count: pages, plural: pages === 1 ? '' : 's' }) : t('journalHome.loosePage')}</span>
+        </p>
       </div>
     </motion.div>
   )
 }
 
 function ShelfListRow({ item, onOpen }: { item: JournalShelfItem; onOpen: () => void }) {
-  const title = item.kind === 'book' ? item.book.title : item.page.title || 'Page'
+  const { t } = useI18n()
+  const title = (item.kind === 'book' ? item.book.title : item.page.title) || t('common.untitled')
   const description = item.kind === 'book' ? item.book.description : item.page.description
   const date = item.kind === 'book'
     ? item.book.date_label || item.book.created_at.slice(0, 4)

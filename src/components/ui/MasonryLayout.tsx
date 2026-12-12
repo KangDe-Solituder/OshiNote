@@ -9,6 +9,8 @@ interface MasonryLayoutProps {
 
 export function MasonryLayout({ children, className }: MasonryLayoutProps) {
   const items = Children.toArray(children)
+  // Filters can replace all the observed elements without changing the count.
+  const itemKeys = JSON.stringify(items.map(child => isValidElement(child) ? child.key : null))
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Array<HTMLDivElement | null>>([])
 
@@ -64,7 +66,7 @@ export function MasonryLayout({ children, className }: MasonryLayoutProps) {
       if (animationFrame) cancelAnimationFrame(animationFrame)
       observer.disconnect()
     }
-  }, [items.length])
+  }, [items.length, itemKeys])
 
   return (
     <div

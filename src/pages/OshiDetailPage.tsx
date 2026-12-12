@@ -1,3 +1,6 @@
+import { useNotePagination } from '../features/notes/useNotePagination'
+import { NotePagination } from '../components/features/notes/NotePagination'
+import { NotePreview, NoteTags } from '../components/features/notes/NotePreview'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion'
@@ -43,8 +46,8 @@ export function OshiDetailPage() {
 
   const { archives, fetchByOshi: fetchArchivesByOshi, createArchive, updateArchiveList, deleteArchive } = useArchiveStore()
   const {
-    notes, totalNotes, currentPage, viewMode, cardStyle, searchQuery, loading: notesLoading,
-    fetchByOshi: fetchNotesByOshi, setViewMode, setCardStyle, setSearchQuery, setPage,
+    notes, totalNotes, viewMode, cardStyle, searchQuery, loading: notesLoading,
+    fetchByOshi: fetchNotesByOshi, setViewMode, setCardStyle, setSearchQuery,
   } = useNoteStore()
   const refreshOshis = useOshiStore((s) => s.fetchAll)
 
@@ -70,7 +73,14 @@ export function OshiDetailPage() {
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [])
 
-  const totalPages = Math.max(1, Math.ceil(totalNotes / useNoteStore.getState().pageSize))
+  const { viewportRef, pageSize, page, setPage } = useNotePagination(
+    viewMode, JSON.stringify([oshiId, activeArchiveFilter, submittedQuery])
+  )
+  const [refresh, setRefresh] = useState(0)
+  function reloadNotes() {
+    setPage(1)
+    setRefresh(previous => previous + 1)
+  }
   const archiveTabs = buildArchiveTabs(archives, archiveCounts, t)
 
   const refreshArchiveCounts = useCallback(async () => {
@@ -78,26 +88,24 @@ export function OshiDetailPage() {
     setArchiveCounts(await getOshiArchiveNoteCounts(oshiId))
   }, [oshiId])
 
-  const loadNotes = useCallback(async (page = 1, filter: NoteArchiveFilterValue = activeArchiveFilter) => {
-    if (!oshiId) return
-    const archiveId = getArchiveIdFromFilter(filter)
-    await fetchNotesByOshi(oshiId, {
+  useEffect(() => {
+    if (!oshiId || !pageSize) return
+    void fetchNotesByOshi(oshiId, {
       query: submittedQuery || undefined,
-      archiveFilter: getArchiveFilterKind(filter),
-      archiveId,
+      archiveFilter: getArchiveFilterKind(activeArchiveFilter),
+      archiveId: getArchiveIdFromFilter(activeArchiveFilter),
       page,
-      pageSize: useNoteStore.getState().pageSize,
+      pageSize,
     })
-  }, [activeArchiveFilter, fetchNotesByOshi, oshiId, submittedQuery])
+  }, [activeArchiveFilter, fetchNotesByOshi, oshiId, submittedQuery, page, pageSize, refresh])
 
   useEffect(() => {
     if (viewMode === 'journal') setViewMode('card')
   }, [setViewMode, viewMode])
 
   useEffect(() => {
-    loadNotes(1)
     refreshArchiveCounts()
-  }, [loadNotes, refreshArchiveCounts])
+  }, [refreshArchiveCounts])
 
   useEffect(() => {
     const activeArchiveId = getArchiveIdFromFilter(activeArchiveFilter)
@@ -112,7 +120,7 @@ export function OshiDetailPage() {
   function handleSearch() {
     const nextQuery = searchQuery.trim()
     if (nextQuery === submittedQuery) {
-      loadNotes(1)
+      reloadNotes()
       return
     }
     setSubmittedQuery(nextQuery)
@@ -145,7 +153,7 @@ export function OshiDetailPage() {
       if (nextFilter !== activeArchiveFilter) {
         setActiveArchiveFilter(nextFilter)
       } else {
-        await loadNotes(1, nextFilter)
+        reloadNotes()
       }
       setArchiveDeleteTarget(null)
     } finally {
@@ -182,14 +190,14 @@ export function OshiDetailPage() {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="oshi-notes h-full flex flex-col">
       <div
         ref={toolbarRef}
-        className="relative z-40 border-b border-border-color bg-bg-primary/60 px-[var(--page-gutter)] py-4"
+        className="note-toolbar relative z-40 shrink-0 border-b border-border-color bg-bg-primary/60 px-[var(--page-gutter)] py-4"
       >
         <div className={PAGE_WIDE_FRAME_CLASS}>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-border-color">
-          <div className="flex min-w-0 flex-wrap items-end gap-5">
+        <div className="mb-3 flex flex-wrap items-end gap-x-4 border-b border-border-color">
+          <div className="flex min-w-0 max-h-[20vh] flex-wrap items-end gap-x-4 gap-y-2 overflow-y-auto">
             {archiveTabs.map((tab) => (
               <ArchiveTab
                 key={tab.id}
@@ -201,6 +209,8 @@ export function OshiDetailPage() {
               />
             ))}
 
+          </div>
+          <div className="ml-auto flex items-end gap-4">
             {showAddArchive ? (
               <form
                 onSubmit={(event) => {
@@ -249,25 +259,22 @@ export function OshiDetailPage() {
               </span>
             </button>
           </div>
-
-          <p className="pb-3 text-sm text-text-muted">
-            {t('notes.archive.currentCount', { count: totalNotes, plural: totalNotes === 1 ? '' : 's' })}
-          </p>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap overflow-visible">
-          <div className="relative flex-1 min-w-[180px] max-w-md">
+        <div className="note-actions flex items-center gap-3 flex-wrap overflow-visible">
+          <div className="relative mr-auto min-w-[9rem] max-w-[42rem] flex-1">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
             <input
               placeholder={t('notes.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              aria-label={t('notes.search')}
               className="h-10 w-full rounded-xl border border-border-color bg-bg-secondary pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
             />
           </div>
 
-          <div className="flex h-10 w-40 shrink-0 items-center justify-center gap-1 rounded-full bg-bg-secondary p-1">
+          <div className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-bg-secondary p-1">
             {[
               { mode: 'card' as const, icon: LayoutGrid, title: t('notes.cardView') },
               { mode: 'list' as const, icon: List, title: t('notes.listView') },
@@ -275,6 +282,8 @@ export function OshiDetailPage() {
             ].map(({ mode, icon: Icon, title }) => (
               <button
                 key={mode}
+                aria-label={title}
+                aria-pressed={viewMode === mode}
                 onClick={() => setViewMode(mode)}
                 className={`relative rounded-lg p-2 transition-colors ${
                   viewMode === mode ? 'text-accent' : 'text-text-muted hover:text-text-primary'
@@ -294,7 +303,7 @@ export function OshiDetailPage() {
           </div>
 
         {viewMode === 'card' && (
-          <div className="relative">
+          <div className="note-styles relative">
             <button
               type="button"
               onClick={() => {
@@ -302,18 +311,20 @@ export function OshiDetailPage() {
                 setShowAddArchive(false)
               }}
               className={clsx(
-                'flex h-10 w-40 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-color bg-bg-secondary px-4 text-sm transition-colors',
+                'flex h-10 min-w-28 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-color bg-bg-secondary px-4 text-sm transition-colors',
                 showCardStyleMenu ? 'text-accent ring-2 ring-accent-soft' : 'text-text-secondary hover:text-text-primary'
               )}
-              title="Card skin"
+              title={t('notes.cardStyle')}
+              aria-label={t('notes.cardStyle')}
+              aria-expanded={showCardStyleMenu}
             >
               <Palette size={17} />
-              <span className="capitalize">{cardStyle}</span>
+              <span>{t(`notes.style.${cardStyle}`)}</span>
             </button>
 
             {showCardStyleMenu && (
               <div className="absolute right-0 top-12 z-50 w-48 rounded-xl border border-border-color bg-bg-primary p-2 shadow-xl">
-                <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Card skin</p>
+                <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">{t('notes.cardStyle')}</p>
                 {CARD_STYLES.map((style) => (
                   <button
                     key={style.id}
@@ -325,12 +336,12 @@ export function OshiDetailPage() {
                     className={clsx(
                       'flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors',
                       cardStyle === style.id
-                        ? 'bg-accent-soft text-accent'
+                        ? 'bg-accent/15 text-text-primary'
                         : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
                     )}
                   >
                     <style.icon size={15} />
-                    {style.label}
+                    {t(`notes.style.${style.id}`)}
                   </button>
                 ))}
               </div>
@@ -339,7 +350,7 @@ export function OshiDetailPage() {
         )}
 
         <Link to={`/oshis/${oshiId}/notes/new`}>
-          <Button size="sm" className="h-10 w-40 shrink-0 rounded-full px-4">
+          <Button size="sm" className="overview-new-note h-10 shrink-0 px-4">
             <Plus size={16} />
             {t('notes.new')}
           </Button>
@@ -350,146 +361,96 @@ export function OshiDetailPage() {
       </div>
 
       {/* Content */}
-      <div className="relative flex-1 min-h-0 overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={`${activeArchiveFilter}:${viewMode}`}
-            {...pageTransition}
-            className="absolute inset-0 overflow-y-auto px-[var(--page-gutter)] py-6"
-          >
-            <div className={`${PAGE_WIDE_FRAME_CLASS} min-h-full`}>
-            {notesLoading && (
-              <PageLoadingState label={t('common.loading')} layout="rows" delay={100} />
-            )}
+      <div className="relative flex-1 min-h-0 overflow-hidden px-[var(--page-gutter)] pt-4">
+        <div className={`${PAGE_WIDE_FRAME_CLASS} flex h-full min-h-0 flex-col`}>
+          <div ref={viewportRef} className="note-viewport">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`${activeArchiveFilter}:${viewMode}`}
+                {...pageTransition}
+                className="h-full"
+              >
 
-            {!notesLoading && notes.length === 0 && (
-              <div className="text-center py-20">
-                <StickyNote size={48} className="mx-auto mb-4 text-accent-soft" />
-                <h3 className="text-lg font-semibold text-text-primary mb-2">{t('notes.empty.title')}</h3>
-                <p className="text-text-muted mb-6">{t('notes.empty.body')}</p>
-                <Link to={`/oshis/${oshiId}/notes/new`}>
-                  <Button size="lg">
-                    <Plus size={18} />
-                    {t('notes.new')}
-                  </Button>
-                </Link>
-              </div>
-            )}
+                {notesLoading && (
+                  <PageLoadingState label={t('common.loading')} layout="rows" delay={100} />
+                )}
 
-            {!notesLoading && notes.length > 0 && viewMode === 'graph' && (
-              <div className="h-full">
-                <TagGraphView notes={notes} />
-              </div>
-            )}
+                {!notesLoading && notes.length === 0 && (
+                  <div className="text-center py-20">
+                    <StickyNote size={48} className="mx-auto mb-4 text-accent-soft" />
+                    <h3 className="text-lg font-semibold text-text-primary mb-2">{t('notes.empty.title')}</h3>
+                    <p className="text-text-muted mb-6">{t('notes.empty.body')}</p>
+                    <Link to={`/oshis/${oshiId}/notes/new`}>
+                      <Button size="lg">
+                        <Plus size={18} />
+                        {t('notes.new')}
+                      </Button>
+                    </Link>
+                  </div>
+                )}
 
-            {!notesLoading && notes.length > 0 && viewMode !== 'graph' && (
-              <>
-            <div className={viewMode === 'card' ? ADAPTIVE_NOTE_GRID_CLASS : 'space-y-1'}>
-              {notes.map((note, index) => (
-                <Link
-                  key={note.id}
-                  to={`/oshis/${oshiId}/notes/${note.id}`}
-                  className={viewMode === 'card'
-                    ? getNoteCardClass(cardStyle, index)
-                    : 'flex items-center gap-4 px-4 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors'}
-                >
-                  {viewMode === 'list' ? (
-                    <>
-                      <span className="flex-1 text-sm font-medium text-text-primary truncate">{note.title || 'Untitled'}</span>
-                      <div className="flex gap-1 shrink-0">
-                        {note.tags.slice(0, 3).map((tag) => (
-                          <span key={tag} className="px-1.5 py-0.5 rounded-full text-xs bg-bg-tertiary text-text-muted">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-xs text-text-muted shrink-0 w-20 text-right">
-                        {new Date(note.created_at).toLocaleDateString()}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      {cardStyle === 'sticky' && (
-                        <span className="absolute left-1/2 top-0 h-5 w-20 -translate-x-1/2 -translate-y-1/2 rotate-[-4deg] rounded-sm bg-accent-soft/70 shadow-sm" />
-                      )}
-                      {cardStyle === 'bookshelf' && (
-                        <span className="absolute inset-y-0 left-0 w-3 rounded-l-lg bg-accent/70" />
-                      )}
-                      {cardStyle === 'postcard' && (
-                        <span className="absolute right-4 top-4 h-9 w-9 rounded-md border border-dashed border-accent/45 bg-bg-primary/60" />
-                      )}
-                      <h4 className={clsx(
-                        'font-semibold text-text-primary mb-2 line-clamp-1',
-                        cardStyle === 'bookshelf' && 'pl-2',
-                        cardStyle === 'postcard' && 'pr-12'
-                      )}>
-                        {note.title || 'Untitled'}
-                      </h4>
-                      <p className={clsx(
-                        'text-xs text-text-muted mb-3 line-clamp-2',
-                        cardStyle === 'bookshelf' && 'pl-2',
-                        cardStyle === 'postcard' && 'font-serif italic'
-                      )}>
-                        {note.plain_text || 'No content'}
-                      </p>
-                      {cardStyle === 'postcard' && (
-                        <div className="mb-3 space-y-1 pr-10">
-                          <span className="block h-px bg-border-color/70" />
-                          <span className="block h-px bg-border-color/50" />
-                        </div>
-                      )}
-                      <div className={clsx('flex items-center gap-2', cardStyle === 'bookshelf' && 'pl-2')}>
-                        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-                        {note.tags.slice(0, 3).map((tag) => (
-                          <span key={tag} title={tag} className="min-w-0 truncate px-2 py-0.5 rounded-full text-xs bg-bg-tertiary text-text-muted">
-                            {tag}
-                          </span>
-                        ))}
-                        </div>
-                        <span className="shrink-0 whitespace-nowrap text-xs text-text-muted ml-auto">
-                          {new Date(note.created_at).toLocaleDateString()}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </Link>
-              ))}
+                {!notesLoading && notes.length > 0 && viewMode === 'graph' && (
+                  <div className="h-full">
+                    <TagGraphView notes={notes} />
+                  </div>
+                )}
+
+                {!notesLoading && notes.length > 0 && viewMode !== 'graph' && (
+                  <div className={viewMode === 'card' ? ADAPTIVE_NOTE_GRID_CLASS : 'note-rows'}>
+                    {notes.map((note, index) => (
+                      <Link
+                        key={note.id}
+                        to={`/oshis/${oshiId}/notes/${note.id}`}
+                        className={viewMode === 'card'
+                          ? getNoteCardClass(cardStyle, index)
+                          : 'flex items-center gap-4 px-4 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors'}
+                      >
+                        {viewMode === 'list' ? (
+                          <>
+                            <span className="flex-1 text-sm font-medium text-text-primary truncate">{note.title || t('common.untitled')}</span>
+                            <div className="max-w-[40%]"><NoteTags tags={note.tags} /></div>
+                            <span className="text-xs text-text-muted shrink-0 whitespace-nowrap text-right">
+                              {new Date(note.created_at).toLocaleDateString()}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {cardStyle === 'sticky' && (
+                              <span className="absolute left-1/2 top-0 h-5 w-20 -translate-x-1/2 -translate-y-1/2 rotate-[-4deg] rounded-sm bg-accent-soft/70 shadow-sm" />
+                            )}
+                            {cardStyle === 'bookshelf' && (
+                              <span className="absolute inset-y-0 left-0 w-3 rounded-l-lg bg-accent/70" />
+                            )}
+                            {cardStyle === 'postcard' && (
+                              <span className="absolute right-4 top-4 h-9 w-9 rounded-md border border-dashed border-accent/45 bg-bg-primary/60" />
+                            )}
+                            <div className={clsx('flex min-h-0 flex-1 items-start', cardStyle === 'bookshelf' && 'pl-2', cardStyle === 'postcard' && 'pr-12')}>
+                              <NotePreview note={note} />
+                            </div>
+                            <div className={clsx('flex items-center gap-2', cardStyle === 'bookshelf' && 'pl-2')}>
+                              <NoteTags tags={note.tags} />
+                              <span className="shrink-0 whitespace-nowrap text-xs text-text-muted ml-auto">
+                                {new Date(note.created_at).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          {viewMode !== 'graph' && (
+            <div className="relative">
+              <p className="absolute left-0 top-1/2 -translate-y-1/2 text-xs tabular-nums text-text-secondary">
+                {t('notes.archive.currentCount', { count: totalNotes, plural: totalNotes === 1 ? '' : 's' })}
+              </p>
+              <NotePagination page={page} pageSize={pageSize} total={totalNotes} setPage={setPage} />
             </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-6">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={currentPage <= 1}
-                  onClick={() => {
-                    setPage(currentPage - 1)
-                    loadNotes(currentPage - 1)
-                  }}
-                >
-                  Prev
-                </Button>
-                <span className="text-sm text-text-muted px-2">
-                  {currentPage} / {totalPages}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => {
-                    setPage(currentPage + 1)
-                    loadNotes(currentPage + 1)
-                  }}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-              </>
-            )}
-            </div>
-          </motion.div>
-        </AnimatePresence>
+          )}
+        </div>
       </div>
 
       {showManageArchives && (
@@ -719,19 +680,20 @@ function ArchiveTab({
 }) {
   const motionTiming = useMotionTiming()
   return (
-    <div className="group flex items-center gap-1">
+    <div className="group flex min-w-0 items-center gap-1">
       <button
         type="button"
         onClick={onSelect}
+        aria-pressed={active}
         className={clsx(
-          'relative border-b-2 border-transparent px-1 pb-3 text-sm font-semibold transition-colors',
+          'relative min-w-0 truncate border-b-2 border-transparent px-1 pb-3 text-sm font-semibold transition-colors',
           active ? 'text-accent' : 'text-text-muted hover:text-text-primary'
         )}
       >
         <span>{tab.label}</span>
         <span className={clsx(
           'ml-1.5 rounded-full px-1.5 py-0.5 text-[11px]',
-          active ? 'bg-accent-soft text-accent' : 'bg-bg-secondary text-text-muted'
+          active ? 'bg-accent/15 text-text-primary' : 'bg-bg-secondary text-text-muted'
         )}>
           {tab.count}
         </span>
@@ -799,14 +761,15 @@ function getArchiveFilterKind(filter: NoteArchiveFilterValue): OshiNoteArchiveFi
 
 function getNoteCardClass(cardStyle: CardStyle, index: number): string {
   return clsx(
-    'relative block min-h-[150px] overflow-hidden p-4 border backdrop-blur-sm transition-shadow hover:shadow-e2 hover:border-border-hover',
+    'relative flex min-w-0 flex-col justify-between overflow-hidden p-4 border backdrop-blur-sm transition-shadow hover:shadow-e2 hover:border-border-hover',
+    cardStyle !== 'basic' && 'note-paper',
     cardStyle === 'basic' && 'rounded-xl border-border-color bg-bg-card shadow-sm',
     cardStyle === 'sticky' && [
       'rounded-xl border-yellow-200/70 bg-[#fff7c7]/80 shadow-md',
       index % 2 === 0 ? 'rotate-[-0.8deg]' : 'rotate-[0.7deg]',
     ],
     cardStyle === 'bookshelf' && [
-      'rounded-lg border-border-color bg-bg-card shadow-sm',
+      'rounded-lg border-border-color shadow-sm',
       "before:absolute before:inset-x-4 before:bottom-3 before:h-px before:bg-border-color/70 before:content-['']",
       index % 3 === 0 && 'bg-[#eef6ff]/85',
       index % 3 === 1 && 'bg-[#f3f0ff]/85',
@@ -819,9 +782,9 @@ function getNoteCardClass(cardStyle: CardStyle, index: number): string {
   )
 }
 
-const CARD_STYLES: { id: CardStyle; label: string; icon: typeof Palette }[] = [
-  { id: 'basic', label: 'Basic', icon: LayoutGrid },
-  { id: 'sticky', label: 'Sticky', icon: StickyNote },
-  { id: 'bookshelf', label: 'Bookshelf', icon: BookOpen },
-  { id: 'postcard', label: 'Postcard', icon: Palette },
+const CARD_STYLES: { id: CardStyle; icon: typeof Palette }[] = [
+  { id: 'basic', icon: LayoutGrid },
+  { id: 'sticky', icon: StickyNote },
+  { id: 'bookshelf', icon: BookOpen },
+  { id: 'postcard', icon: Palette },
 ]

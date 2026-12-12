@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useLocation, useNavigationType, useOutlet, type Location } from 'react-router-dom'
+import { useSidebarStore } from '../../stores/sidebarStore'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { MOTION_EASING, MOTION_TIMING, useMotionTiming } from '../features/themes/uiMotion'
@@ -11,6 +12,8 @@ const MAX_REMEMBERED_SCROLL_POSITIONS = 60
 const scrollPositions = new Map<string, number>()
 
 function scrollPositionKey(location: Location): string {
+  // Selecting a heatmap day changes the query without leaving the overview.
+  if (location.pathname === '/') return '/'
   return `${location.pathname}${location.search}`
 }
 
@@ -41,6 +44,7 @@ export function MainLayout() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const outlet = useOutlet()
+  const wideLayout = useSidebarStore(state => state.wideLayout)
   const timing = useMotionTiming()
   const animateRoute = timing.routeEnter > 0
 
@@ -49,7 +53,7 @@ export function MainLayout() {
       <TopBar />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar />
-        <main className="app-main-container relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
+        <main data-layout={wideLayout ? 'wide' : 'centered'} className="app-main-container relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
           <AnimatePresence initial={false}>
             <RouteView
               key={location.pathname}

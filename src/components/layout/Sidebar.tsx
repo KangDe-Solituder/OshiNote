@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
-import { ChevronDown, Download, FileText, Home, ImageIcon, Plus, Settings, Tag } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ChevronDown, Pin, PinOff, FileText, Home, ImageIcon, Plus, Settings, Tag } from 'lucide-react'
 import clsx from 'clsx'
 import type { Oshi } from '../../types'
 import { useI18n } from '../../i18n/useI18n'
@@ -24,12 +24,14 @@ export function Sidebar() {
   const { oshiId } = useParams<{ oshiId: string }>()
   const { oshis, fetchAll } = useOshiStore()
   const {
-    collapsed,
+    pinned, setPinned,
     width,
     dragEnabled,
     setWidth,
     snapWidth,
   } = useSidebarStore()
+  const [hovered, setHovered] = useState(false)
+  const [keyboardFocus, setKeyboardFocus] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [oshiExpansionOverrides, setOshiExpansionOverrides] = useState<Record<string, boolean>>({})
   const dragStartRef = useRef<{ pointerX: number; width: number }>({ pointerX: 0, width: SIDEBAR_WIDTH.standard })
@@ -53,82 +55,116 @@ export function Sidebar() {
 
     document.addEventListener('pointermove', handlePointerMove)
     document.addEventListener('pointerup', handlePointerUp)
+    document.addEventListener('pointercancel', handlePointerUp)
+    window.addEventListener('blur', handlePointerUp)
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     return () => {
       document.removeEventListener('pointermove', handlePointerMove)
       document.removeEventListener('pointerup', handlePointerUp)
+      document.removeEventListener('pointercancel', handlePointerUp)
+      window.removeEventListener('blur', handlePointerUp)
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
     }
   }, [dragging, setWidth, snapWidth])
 
-  const sidebarWidth = collapsed ? SIDEBAR_WIDTH.collapsed : width
-  const compact = sidebarWidth < 132
+  const compact = !(pinned || hovered || keyboardFocus || dragging)
+  const sidebarWidth = compact ? SIDEBAR_WIDTH.collapsed : width
+  const PinIcon = pinned ? PinOff : Pin
+  const pinLabel = t(pinned ? 'sidebar.unpin' : 'sidebar.pin')
 
   return (
-    <motion.aside
-      animate={{ width: sidebarWidth }}
-      transition={{ duration: dragging ? 0 : motionSeconds, ease: 'easeOut' }}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden border-r bg-bg-primary/40 backdrop-blur-md [border-color:var(--color-shell-border)]"
-    >
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-4">
-        <SidebarSection title={t('nav.myOshis')} compact={compact}>
-          {oshis.map((oshi) => {
-            const expanded = oshiExpansionOverrides[oshi.id] ?? oshiId === oshi.id
-            return (
-              <OshiNavGroup
-                key={oshi.id}
-                oshi={oshi}
-                compact={compact}
-                expanded={expanded}
-                items={createOshiSpaceItems(oshi.id, t)}
-                pathname={location.pathname}
-                onToggle={() => {
-                  setOshiExpansionOverrides((overrides) => ({ ...overrides, [oshi.id]: !expanded }))
-                }}
-              />
-            )
-          })}
+    <div className="relative z-20 h-full shrink-0" style={{ width: pinned ? width : SIDEBAR_WIDTH.collapsed }}>
+      <motion.aside
+        initial={false}
+        onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true) }}
+        onPointerLeave={() => setHovered(false)}
+        onClickCapture={event => {
+          if (!pinned && (event.target as Element).closest('a')) {
+            setHovered(false)
+            setKeyboardFocus(false)
+          }
+        }}
+        onFocusCapture={event => setKeyboardFocus(event.target.matches(':focus-visible'))}
+        onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false) }}
+        animate={{ width: sidebarWidth }}
+        transition={{ duration: dragging ? 0 : motionSeconds, ease: 'easeOut' }}
+        className={clsx('absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r backdrop-blur-md [border-color:var(--color-shell-border)]',
+          !pinned && !compact ? 'bg-bg-primary shadow-e3' : 'bg-bg-primary/60')}
+      >
+        <nav style={{ width: sidebarWidth - 1 }} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-4">
+          <SidebarSection title={t('nav.myOshis')} compact={compact}>
+            {oshis.map((oshi) => {
+              const expanded = oshiExpansionOverrides[oshi.id] ?? oshiId === oshi.id
+              return (
+                <OshiNavGroup
+                  key={oshi.id}
+                  oshi={oshi}
+                  compact={compact}
+                  expanded={expanded}
+                  items={createOshiSpaceItems(oshi.id, t)}
+                  pathname={location.pathname}
+                  onToggle={() => {
+                    setOshiExpansionOverrides((overrides) => ({ ...overrides, [oshi.id]: !expanded }))
+                  }}
+                />
+              )
+            })}
 
-          <SidebarLink to="/oshis" icon={Plus} label={t('nav.addOshi')} compact={compact} exactActive={location.pathname === '/oshis'} />
-        </SidebarSection>
-      </nav>
+            <SidebarLink to="/oshis" icon={Plus} label={t('nav.addOshi')} compact={compact} exactActive={location.pathname === '/oshis'} />
+          </SidebarSection>
+        </nav>
 
-      <div className="shrink-0 px-2 py-2.5">
-        <div className="mx-auto w-full max-w-[188px] space-y-1">
-          <SidebarLink to="/" icon={Home} label={t('nav.home')} compact={compact} exactActive={location.pathname === '/'} />
-          <SidebarLink to="/export" icon={Download} label={t('nav.export')} compact={compact} exactActive={location.pathname.startsWith('/export')} />
-          <SidebarLink to="/settings" icon={Settings} label={t('nav.settings')} compact={compact} exactActive={location.pathname.startsWith('/settings')} />
+        <div style={{ width: sidebarWidth - 1 }} className="shrink-0 border-t px-2 py-2.5 [border-color:var(--color-shell-border)]">
+          <div className="space-y-1">
+            <SidebarLink to="/" icon={Home} label={t('nav.home')} compact={compact} exactActive={location.pathname === '/'} />
+            <SidebarLink to="/settings" icon={Settings} label={t('nav.settings')} compact={compact} exactActive={location.pathname.startsWith('/settings')} />
+            <button
+              type="button"
+              title={pinLabel}
+              aria-label={pinLabel}
+              aria-pressed={pinned}
+              onClick={() => setPinned(!pinned)}
+              className={clsx('flex min-h-10 w-full items-center gap-2 rounded-xl px-2 py-2.5 text-sm text-text-secondary transition-colors hover:bg-bg-secondary hover:text-text-primary', compact && 'justify-center')}
+            >
+              <PinIcon size={19} className="shrink-0" />
+              {!compact && <span className="truncate">{pinLabel}</span>}
+            </button>
+          </div>
         </div>
-      </div>
 
-      {dragEnabled && (
-        <button
-          type="button"
-          className={clsx(
-            'absolute right-0 top-0 h-full w-2 cursor-col-resize bg-transparent transition-colors hover:bg-accent/25',
-            dragging && 'bg-accent/40'
-          )}
-          title={t('sidebar.resize')}
-          aria-label={t('sidebar.resize')}
-          onPointerDown={(event) => {
-            event.preventDefault()
-            dragStartRef.current = { pointerX: event.clientX, width: sidebarWidth }
-            setDragging(true)
-          }}
-        />
-      )}
-    </motion.aside>
+        {dragEnabled && !compact && (
+          <button
+            type="button"
+            className={clsx(
+              'absolute right-0 top-0 h-full w-2 cursor-col-resize bg-transparent transition-colors hover:bg-accent/25',
+              dragging && 'bg-accent/40'
+            )}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              event.preventDefault()
+              setWidth(width + (event.key === 'ArrowLeft' ? -1 : 1) * 48)
+              snapWidth()
+            }}
+            title={t('sidebar.resize')}
+            aria-label={t('sidebar.resize')}
+            onPointerDown={(event) => {
+              event.preventDefault()
+              dragStartRef.current = { pointerX: event.clientX, width: sidebarWidth }
+              setDragging(true)
+            }}
+          />
+        )}
+      </motion.aside>
+    </div>
   )
 }
 
 function SidebarSection({ title, compact, children }: { title: string; compact: boolean; children: ReactNode }) {
   return (
     <section className="space-y-1">
-      {!compact && (
-        <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">{title}</p>
-      )}
+      <p className={clsx('truncate px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted', compact && 'invisible')}>{title}</p>
       <div className="space-y-1">{children}</div>
     </section>
   )
@@ -156,12 +192,13 @@ function OshiNavGroup({
 
   return (
     <div>
-      <div className="flex items-center gap-1">
-        <NavLink
+      <div className="flex items-center">
+        <Link
           to={`/oshis/${oshi.id}`}
+          aria-label={oshi.name}
           className={clsx(
-            'flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors',
-            compact && 'justify-center px-2',
+            'flex min-w-0 flex-1 items-center gap-1.5 rounded-xl py-2.5 transition-colors',
+            compact ? 'justify-center' : 'pl-2',
             overviewActive
               ? 'text-accent font-semibold'
               : expanded
@@ -171,15 +208,16 @@ function OshiNavGroup({
           title={oshi.name}
         >
           <OshiAvatar name={oshi.name} avatar={oshi.avatar} color={oshi.color} />
-          {!compact && <span className="truncate text-sm">{oshi.name}</span>}
-        </NavLink>
+          {!compact && <span className="line-clamp-2 min-w-0 break-words text-balance text-sm leading-4">{oshi.name}</span>}
+        </Link>
         {!compact && (
           <button
             type="button"
             onClick={onToggle}
-            className="flex h-9 w-8 shrink-0 items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-bg-secondary/40 hover:text-text-primary"
+            className="flex h-9 w-7 shrink-0 items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-bg-secondary/40 hover:text-text-primary"
             title={toggleTitle}
             aria-label={toggleTitle}
+            aria-expanded={expanded}
           >
             <ChevronDown size={14} className={clsx('transition-transform', !expanded && '-rotate-90')} />
           </button>
@@ -193,9 +231,9 @@ function OshiNavGroup({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: motionSeconds, ease: 'easeOut' }}
-            className={clsx('mt-1 overflow-hidden', compact ? '' : 'pl-3')}
+            className="mt-1 overflow-hidden"
           >
-            <div className="grid gap-1">
+            <div className={clsx('grid gap-1', !compact && 'ml-4 border-l border-border-color pl-1')}>
               {items.map((item) => {
                 const isActive = pathname === item.to || (!item.end && pathname.startsWith(item.to))
                 return (
@@ -234,20 +272,22 @@ function SidebarLink({
   iconSize?: number
 }) {
   return (
-    <NavLink
+    <Link
       to={to}
+      aria-current={exactActive ? 'page' : undefined}
+      aria-label={label}
       className={clsx(
-        'flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
-        compact && 'justify-center px-2',
+        'flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-2 py-2.5 text-sm transition-colors',
+        compact && 'justify-center',
         exactActive
-          ? 'text-accent font-semibold'
+          ? 'bg-accent/10 font-semibold text-text-primary [&>svg]:text-accent'
           : 'text-text-secondary hover:bg-bg-secondary/40 hover:text-text-primary'
       )}
       title={label}
     >
       <Icon size={iconSize} className="shrink-0" />
       {!compact && <span className="truncate">{label}</span>}
-    </NavLink>
+    </Link>
   )
 }
 

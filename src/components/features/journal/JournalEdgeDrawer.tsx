@@ -32,7 +32,7 @@ export function JournalEdgeDrawer({
   const horizontal = dock === 'top' || dock === 'bottom'
   const animated = motionSeconds > 0
   // Same easing family as the work board tray so both drawers feel identical.
-  const panelTransition = { duration: motionSeconds + 0.16, ease: [0.16, 1, 0.3, 1] as const }
+  const panelTransition = { duration: animated ? motionSeconds + 0.08 : 0, ease: [0.16, 1, 0.3, 1] as const }
   const closedOffset = dock === 'left' || dock === 'top' ? '-100%' : '100%'
   const panelAnimate = open
     ? { opacity: 1, ...(horizontal ? { y: 0 } : { x: 0 }) }
@@ -70,13 +70,14 @@ export function JournalEdgeDrawer({
     >
       <motion.div
         initial={false}
-        animate={animated ? panelAnimate : open ? { opacity: 1, ...(horizontal ? { y: 0 } : { x: 0 }) } : { opacity: 0, ...(horizontal ? { y: closedOffset } : { x: closedOffset }) }}
+        animate={panelAnimate}
+        inert={!open}
         transition={panelTransition}
         className={clsx(
           'isolate overflow-hidden border-border-color bg-bg-primary shadow-xl',
           open ? 'pointer-events-auto' : 'pointer-events-none',
           getDrawerPanelPositionClass(dock),
-          horizontal ? 'h-[300px] max-h-[45vh] w-full border-b' : 'h-full w-80 border-r',
+          horizontal ? 'h-[clamp(300px,30vh,26rem)] max-h-[45vh] w-full border-b' : 'h-full w-[clamp(20rem,22cqw,28rem)] border-r',
           dock === 'right' && 'border-l border-r-0',
           dock === 'bottom' && 'border-t border-b-0'
         )}
@@ -98,6 +99,7 @@ export function JournalEdgeDrawer({
             type="button"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => onPinnedChange(!pinned)}
+            aria-pressed={pinned}
             className={clsx('rounded-lg p-2 transition-colors hover:bg-bg-secondary hover:text-accent', pinned ? 'text-accent' : 'text-text-muted')}
             title={pinned ? t('journalCreate.drawer.unpin') : t('journalCreate.drawer.pin')}
           >

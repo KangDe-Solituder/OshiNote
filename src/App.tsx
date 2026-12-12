@@ -18,7 +18,6 @@ const OshiTagsPage = lazy(() => import('./pages/OshiTagsPage').then((module) => 
 const NoteEditorPage = lazy(() => import('./pages/NoteEditorPage').then((module) => ({ default: module.NoteEditorPage })))
 const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })))
 const TagDetailPage = lazy(() => import('./pages/TagDetailPage').then((module) => ({ default: module.TagDetailPage })))
-const ExportPage = lazy(() => import('./pages/ExportPage').then((module) => ({ default: module.ExportPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })))
 const NotesPage = lazy(() => import('./pages/NotesPage').then((module) => ({ default: module.NotesPage })))
 const OshiIllustrationsPage = lazy(() => import('./pages/OshiIllustrationsPage').then((module) => ({ default: module.OshiIllustrationsPage })))
@@ -53,7 +52,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="illustrations" element={<IllustrationsPage />} />
     <Route path="tags" element={<TagsPage />} />
     <Route path="tags/:tagName" element={<TagDetailPage />} />
-    <Route path="export" element={<ExportPage />} />
+    <Route path="export" element={<Navigate to="/settings?tab=data" replace />} />
     <Route path="settings" element={<SettingsPage />} />
   </Route>
 

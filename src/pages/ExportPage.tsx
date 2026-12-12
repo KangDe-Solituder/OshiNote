@@ -8,7 +8,6 @@ import { SelectMenu } from '../components/ui/SelectMenu'
 import { UiHint } from '../components/ui/UiHint'
 import { AnimatePresence } from 'framer-motion'
 import { AnimatedCollapse, AnimatedDisclosure } from '../components/ui/AnimatedCollapse'
-import { PAGE_CONTENT_CLASS, PAGE_FORM_FRAME_CLASS } from '../components/layout/pageShell'
 import { useI18n } from '../i18n/useI18n'
 import { useDataText } from './dataText'
 import { DataLocationEditor } from './DataLocationEditor'
@@ -103,8 +102,7 @@ export function ExportPage() {
   }
   const locationOptions = [{ value: '', label: text.select }, ...settings.locations.map(x => ({ value: x.id, label: x.name }))]
   const unresolved = conflicts.filter(x => !x.resolution).length
-  return <div className={PAGE_CONTENT_CLASS}><div className={`${PAGE_FORM_FRAME_CLASS} compact-page-blocks`}>
-    <h1 className="mb-8 text-3xl font-bold text-text-primary">{t('export.title')}</h1>
+  return <>
     <div className="settings-layout-grid">
       <section className="settings-section settings-section-wide">
         <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{text.locations}</h2><Button size="sm" disabled={busy} onClick={() => setEditor('new')}>{text.add}</Button></div>
@@ -164,5 +162,5 @@ export function ExportPage() {
     <Modal open={Boolean(prepared)} onClose={() => void cancelRestore()} title={text.ready}>
       {prepared && <div className="space-y-4"><p className="text-sm text-accent">{text.validated}</p><dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"><dt>{text.created}</dt><dd>{/^\d+$/.test(prepared.created_at) ? new Date(Number(prepared.created_at)).toLocaleString() : prepared.created_at}</dd><dt>{text.appVersion}</dt><dd>{prepared.app_version || text.unknown}</dd><dt>{text.schema}</dt><dd>{prepared.database_schema_version} → {DATABASE_SCHEMA_VERSION}</dd></dl><p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-text-primary">{text.replaceWarning}</p><OperationFeedback value={feedback.restore?.error || busy ? feedback.restore : undefined} /><div className="flex justify-end gap-3"><Button disabled={busy} variant="secondary" onClick={() => void cancelRestore()}>{spinner('cancel-restore')}{text.cancel}</Button><Button disabled={busy} variant="danger" onClick={() => void run('restore', 'activate-restore', async () => { await activateRestore(prepared); pendingRestore.current = null })}>{spinner('activate-restore')}{text.confirmRestore}</Button></div></div>}
     </Modal>
-  </div></div>
+  </>
 }
