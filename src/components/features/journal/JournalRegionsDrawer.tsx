@@ -1,5 +1,5 @@
 import type { PointerEvent } from 'react'
-import { Layers3, NotebookPen, Trash2 } from 'lucide-react'
+import { Ticket, Layers3, NotebookPen, Trash2 } from 'lucide-react'
 import type { JournalDraftItem } from '../../../types'
 import { readRegion, type RegionKind } from '../../../features/journal/journalRegions'
 import { useI18n } from '../../../i18n/useI18n'
@@ -10,11 +10,15 @@ export function JournalRegionsDrawer({ items, selectedId, onSelect, onRemove, on
   items: JournalDraftItem[]; selectedId: string | null
   onSelect: (id: string) => void; onRemove: (id: string) => void
   onPointerPlace: (payload: DragPayload, event: PointerEvent<HTMLElement>) => void
-  onAdd: (kind: RegionKind) => void
+  onAdd: (kind: RegionKind | 'ticket') => void
 }) {
   const { t } = useI18n()
   const containers = items.filter(item => !item.staged && readRegion(item.stylePayload))
   return <div className="grid gap-4">
+    <button type="button" className="flex items-center gap-3 rounded-xl border border-dashed border-accent/60 bg-accent/10 p-4 text-left text-sm font-semibold text-accent hover:bg-accent/20"
+      onPointerDown={event => onPointerPlace({ kind: 'region', id: 'ticket' }, event)} onClick={event => { if (event.detail === 0) onAdd('ticket') }}>
+      <Ticket size={25} />{t('ticket.name')}
+    </button>
     <div className="grid grid-cols-2 gap-2">{(['strips', 'notes'] as RegionKind[]).map(kind => <button key={kind} className="grid justify-items-center gap-2 rounded-xl border border-border-color bg-bg-secondary p-4 text-xs text-text-primary hover:border-accent" onPointerDown={event => onPointerPlace({ kind: 'region', id: kind }, event)} onClick={event => { if (event.detail === 0) onAdd(kind) }}>
       {kind === 'strips' ? <NotebookPen size={25} /> : <Layers3 size={25} />}{t(`journalRegions.${kind}`)}
     </button>)}</div>

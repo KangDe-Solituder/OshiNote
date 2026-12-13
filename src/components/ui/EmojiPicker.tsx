@@ -43,7 +43,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
   }, [open])
 
   return (
-    <div ref={ref} className="ml-auto">
+    <div ref={ref} className="editor-emoji">
       <button
         type="button"
         onMouseDown={keepEditorFocus}
@@ -72,7 +72,7 @@ export function EmojiPicker({ onSelect }: EmojiPickerProps) {
               scale: timing.viewExit === 0 ? 1 : 0.99,
               transition: { duration: timing.viewExit, ease: MOTION_EASING.exit },
             }}
-            className="absolute top-full mt-1 right-3 w-80 max-w-[calc(100%-1.5rem)] bg-bg-primary border border-border-color rounded-2xl shadow-2xl z-50 overflow-hidden"
+            className="emoji-popover absolute top-full mt-1 right-3 w-80 max-w-[calc(100%-1.5rem)] bg-bg-primary border border-border-color rounded-2xl shadow-2xl z-50 overflow-hidden"
           >
             <div className="flex border-b border-border-color">
               <button

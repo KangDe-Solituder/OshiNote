@@ -1,3 +1,6 @@
+import { paperEntry } from '../../../features/journal/journalRegionItems'
+import { parseStylePayload } from '../../../features/journal/journalItemStyles'
+import { isRecord } from '../../../utils/safeJson'
 import { type PointerEvent, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import clsx from 'clsx'
@@ -6,7 +9,7 @@ import type { Illustration, JournalDraftItem, JournalImage, Note } from '../../.
 import { MediaImage } from '../../ui/MediaImage'
 import { JournalMaterialTile } from './JournalMaterialTile'
 import { getJournalMaterialDefinition } from '../../../features/journal/journalMaterials'
-import { useMotionTiming } from '../themes/uiMotion'
+import { MOTION_EASING, useMotionTiming } from '../themes/uiMotion'
 import { useI18n } from '../../../i18n/useI18n'
 
 interface JournalWorkBoardProps {
@@ -38,7 +41,7 @@ export function JournalWorkBoard({ open, boardRef, items, notesById, illustratio
       data-journal-workboard="true"
       initial={false}
       animate={{ height: open ? 84 : 10 }}
-      transition={{ duration: timing.micro + 0.14, ease: 'easeOut' }}
+      transition={{ duration: timing.panel, ease: MOTION_EASING.panel }}
       className="relative shrink-0 overflow-hidden border-x border-b border-dashed border-border-color bg-bg-card/60 backdrop-blur-sm"
     >
       <div className={clsx('flex h-[84px] items-center gap-3 px-4 transition-opacity', open ? 'opacity-100 delay-75' : 'pointer-events-none opacity-0')}>
@@ -73,7 +76,7 @@ export function JournalWorkBoard({ open, boardRef, items, notesById, illustratio
                 initial={animated ? { opacity: 0, scale: 0.85 } : false}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.85 }}
-                transition={{ duration: timing.micro + 0.08, ease: 'easeOut' }}
+                transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
                 className="group relative shrink-0 cursor-grab active:cursor-grabbing"
                 onPointerDown={(event) => onDragStartItem(item, event)}
               >
@@ -148,6 +151,14 @@ function BoardChip({
       </div>
     )
   }
+  const style = parseStylePayload(item.stylePayload)
+  if (item.itemType === 'material' && typeof style.reflectionIndex === 'number') {
+    const entry = paperEntry(item)
+    return <div title={entry?.text} className="flex h-[52px] w-28 flex-col overflow-hidden rounded-lg bg-[#ffe3ec] p-1.5 text-[#604058] shadow-sm">
+      <span className="truncate text-[10px] font-semibold">{t('reflections.side', { index: style.reflectionIndex })} · {entry?.title}</span>
+      <span className="line-clamp-2 text-[10px] leading-tight">{entry?.text}</span>
+    </div>
+  }
   if (item.itemType === 'material' && item.materialId) {
     const material = getJournalMaterialDefinition(item.materialId)
     if (material) {
@@ -159,13 +170,14 @@ function BoardChip({
     }
   }
   const note = item.sourceId ? notesById.get(item.sourceId) : undefined
+  const text = isRecord(style.noteCard) && typeof style.noteCard.bodyText === 'string' ? style.noteCard.bodyText : note?.plain_text
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg bg-[#fff7d6] p-1.5 shadow-sm ring-1 ring-border-color" style={{ width: 64, height: 52 }}>
-      <span className="flex items-center gap-1 text-[9px] font-semibold text-text-primary">
+    <div title={text} className="flex flex-col overflow-hidden rounded-lg bg-[#fff7d6] p-1.5 text-[#604a32] shadow-sm ring-1 ring-border-color" style={{ width: 100, height: 52 }}>
+      <span className="flex items-center gap-1 text-[10px] font-semibold">
         <FileText size={9} className="shrink-0" />
         <span className="truncate">{note?.title || t('common.untitled')}</span>
       </span>
-      <span className="mt-0.5 line-clamp-2 text-[8px] leading-tight text-text-muted">{note?.plain_text || ''}</span>
+      <span className="mt-0.5 line-clamp-2 text-[10px] leading-tight">{text || ''}</span>
     </div>
   )
 }

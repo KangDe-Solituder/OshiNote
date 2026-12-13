@@ -1,5 +1,31 @@
-import { describe, expect, it } from 'vitest'
-import { normalizeThemeHotkeys } from './themeStore'
+import type Database from '@tauri-apps/plugin-sql'
+import { describe, expect, it, vi } from 'vitest'
+import * as database from '../database'
+import { normalizeThemeHotkeys, useThemeStore } from './themeStore'
+
+it('persists the reflection layout and falls back to cards on invalid values', async () => {
+  const execute = vi.fn().mockResolvedValue(undefined)
+  const select = vi.fn()
+  const mock = vi.spyOn(database, 'getDb').mockResolvedValue({ execute, select } as unknown as Database)
+  try {
+    const store = useThemeStore.getState()
+    expect(store.reflectionLayout).toBe('cards')
+    store.setReflectionLayout('lines')
+    await store.persistToDB()
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining('settings'), ['reflectionLayout', 'lines'])
+    useThemeStore.setState({ reflectionLayout: 'cards' })
+    select.mockResolvedValueOnce([{ key: 'reflectionLayout', value: 'lines' }])
+    await store.loadFromDB()
+    expect(select).toHaveBeenCalledWith(expect.stringContaining('reflectionLayout'))
+    expect(useThemeStore.getState().reflectionLayout).toBe('lines')
+    select.mockResolvedValueOnce([{ key: 'reflectionLayout', value: 'unknown' }])
+    await store.loadFromDB()
+    expect(useThemeStore.getState().reflectionLayout).toBe('cards')
+  } finally {
+    mock.mockRestore()
+    useThemeStore.setState({ reflectionLayout: 'cards' })
+  }
+})
 
 const CURRENT_DEFAULTS = {
   'ctrl+1': 'warm-paper',

@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion'
 import { useLocation, useNavigationType, useOutlet, type Location } from 'react-router-dom'
 import { useSidebarStore } from '../../stores/sidebarStore'
+import { PageLoadingState } from '../ui/PageLoadingState'
+import { REVEAL_BUDGET_MS, RoutePending } from './routeReveal'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { MOTION_EASING, MOTION_TIMING, useMotionTiming } from '../features/themes/uiMotion'
@@ -86,6 +88,24 @@ function RouteView({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const positionKey = scrollPositionKey(location)
+  const present = useIsPresent()
+  const [pending, setPending] = useState(0)
+  const [revealed, setRevealed] = useState(!animateRoute)
+  const changePending = useCallback((delta: number) => setPending(n => n + delta), [])
+
+  // Children register in layout effects, before this timer can reveal an
+  // unmeasured grid. The deadline is independent of successive loading stages.
+  useEffect(() => {
+    if (revealed) return
+    const deadline = window.setTimeout(() => setRevealed(true), REVEAL_BUDGET_MS)
+    return () => window.clearTimeout(deadline)
+  }, [revealed])
+  useEffect(() => {
+    if (revealed || pending) return
+    const frame = requestAnimationFrame(() => setRevealed(true))
+    return () => cancelAnimationFrame(frame)
+  }, [pending, revealed])
+  const visible = revealed || !animateRoute
 
   useLayoutEffect(() => {
     const el = scrollRef.current
@@ -159,33 +179,21 @@ function RouteView({
     <motion.div
       ref={scrollRef}
       className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden bg-bg-primary"
-      initial={animateRoute ? { opacity: 0, y: timing.routeOffset, scale: 0.996 } : false}
-      animate={{
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        transition: {
-          opacity: { duration: timing.routeEnter, ease: MOTION_EASING.enter },
-          y: { duration: timing.routeEnter, ease: MOTION_EASING.enter },
-          scale: { duration: timing.routeEnter, ease: MOTION_EASING.enter },
-        },
-      }}
+      inert={!present}
+      initial={animateRoute ? { opacity: 0 } : false}
+      animate={{ opacity: visible ? 1 : 0, transition: { duration: timing.routeEnter, ease: MOTION_EASING.page } }}
       exit={animateRoute ? {
         opacity: 0,
-        y: -Math.max(2, timing.routeOffset * 0.4),
-        scale: 0.998,
-        // Non-animatable: applied immediately when the exit starts so the leaving page
-        // can never swallow clicks or scrolls during the crossfade.
         pointerEvents: 'none',
-        transition: {
-          opacity: { duration: timing.routeExit, ease: MOTION_EASING.exit },
-          y: { duration: timing.routeExit, ease: MOTION_EASING.exit },
-          scale: { duration: timing.routeExit, ease: MOTION_EASING.exit },
-        },
+        transition: { delay: REVEAL_BUDGET_MS / 1000, duration: timing.routeExit, ease: MOTION_EASING.exit },
       } : undefined}
-      style={{ contain: 'layout paint', backfaceVisibility: 'hidden', willChange: animateRoute ? 'opacity, transform' : 'auto' }}
+      style={{ contain: 'layout paint', pointerEvents: present && visible ? 'auto' : 'none' }}
     >
-      {children}
+      <RoutePending.Provider value={visible ? null : changePending}>
+        <Suspense fallback={<PageLoadingState label="Loading page" layout="detail" className="p-6" />}>
+          {children}
+        </Suspense>
+      </RoutePending.Provider>
     </motion.div>
   )
 }

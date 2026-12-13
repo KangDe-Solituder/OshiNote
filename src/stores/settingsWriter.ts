@@ -2,7 +2,7 @@ import { getDb } from '../database'
 import { readLocalStorage } from '../utils/safeLocalStorage'
 
 const KEY = 'oshinote.pendingAppearance.v1'
-const ALLOWED = new Set(['theme','glassEnabled','customBg','bgFilters','hotkeys','fontSize','uiMotionDuration','textTone','simpleMode'])
+const ALLOWED = new Set(['theme','glassEnabled','customBg','bgFilters','hotkeys','fontSize','uiMotionDuration','reflectionLayout','textTone','simpleMode'])
 let pending: Record<string, string> = {}
 try { const stored = JSON.parse(readLocalStorage(KEY) || '{}'); pending = Object.fromEntries(Object.entries(stored).filter(([key,value]) => ALLOWED.has(key) && typeof value === 'string')) as Record<string,string> } catch { /* Invalid preference journal is ignored. */ }
 let running: Promise<void> | null = null

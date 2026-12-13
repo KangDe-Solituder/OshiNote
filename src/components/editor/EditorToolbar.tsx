@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from '@tiptap/react'
-import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, Palette, Highlighter, Ban } from 'lucide-react'
+import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, Palette, Highlighter, Ban, Scissors } from 'lucide-react'
 import { useI18n } from '../../i18n/useI18n'
 import { EmojiPicker } from '../ui/EmojiPicker'
 import { useState, useRef, useEffect } from 'react'
@@ -9,6 +9,7 @@ import { SelectMenu } from '../ui/SelectMenu'
 interface EditorToolbarProps {
   editor: Editor | null
   onInsertEmoji: (text: string) => void
+  onSplit?: () => void
 }
 
 const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px']
@@ -37,13 +38,14 @@ function ToolBtn({ active, onClick, children, title }: { active?: boolean; onCli
   )
 }
 
-export function EditorToolbar({ editor, onInsertEmoji }: EditorToolbarProps) {
+export function EditorToolbar({ editor, onInsertEmoji, onSplit }: EditorToolbarProps) {
   const { t } = useI18n()
   const [palette, setPalette] = useState<'color' | 'highlight' | null>(null)
   const paletteRef = useRef<HTMLDivElement>(null)
   const formatting = useEditorState({
     editor,
     selector: ({ editor: ed }) => ({
+      canSplit: !!onSplit && !!ed && !ed.state.selection.empty && !!ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to).trim(),
       bold: ed?.isActive('bold'),
       italic: ed?.isActive('italic'),
       underline: ed?.isActive('underline'),
@@ -168,6 +170,11 @@ export function EditorToolbar({ editor, onInsertEmoji }: EditorToolbarProps) {
       </div>
 
       <EmojiPicker onSelect={onInsertEmoji} />
+      {onSplit && <button type="button" onMouseDown={keepEditorFocus} disabled={!formatting.canSplit}
+        onClick={onSplit} aria-label={t('reflections.split')} title={t(formatting.canSplit ? 'reflections.split' : 'reflections.splitHint')}
+        className="reflection-split inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-accent enabled:bg-accent/10 enabled:hover:bg-accent/20 disabled:text-text-muted">
+        <Scissors size={15}/><span>{t('reflections.split')}</span>
+      </button>}
     </div>
   )
 }

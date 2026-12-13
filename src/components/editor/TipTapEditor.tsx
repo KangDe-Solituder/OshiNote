@@ -2,7 +2,7 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import { editorExtensions } from './extensions'
 import { EditorToolbar } from './EditorToolbar'
 import { useEditorStore } from '../../stores/editorStore'
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, type ReactNode } from 'react'
 import type { Mark, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model'
 import { Fragment, Slice as ProseMirrorSlice } from '@tiptap/pm/model'
 import type { EditorView } from '@tiptap/pm/view'
@@ -11,6 +11,10 @@ interface TipTapEditorProps {
   content?: object
   onUpdate?: (json: object, text: string) => void
   afterToolbar?: ReactNode
+  embedded?: boolean
+  active?: boolean
+  onActivate?: () => void
+  label?: string
 }
 
 function FallbackEditor({ onUpdate }: { onUpdate?: (json: object, text: string) => void }) {
@@ -35,7 +39,7 @@ function FallbackEditor({ onUpdate }: { onUpdate?: (json: object, text: string) 
   )
 }
 
-export function TipTapEditor({ content, onUpdate, afterToolbar }: TipTapEditorProps) {
+export function TipTapEditor({ content, onUpdate, afterToolbar, embedded, active = true, onActivate, label }: TipTapEditorProps) {
   const setEditorInstance = useEditorStore((s) => s.setEditorInstance)
   const markDirty = useEditorStore((s) => s.markDirty)
 
@@ -50,7 +54,8 @@ export function TipTapEditor({ content, onUpdate, afterToolbar }: TipTapEditorPr
     },
     editorProps: {
       attributes: {
-        class: 'oshinote-editor-content prose prose-sm max-w-none focus:outline-none min-h-[300px] px-4 py-3 text-text-primary',
+        class: 'oshinote-editor-content prose prose-sm max-w-none focus:outline-none px-4 py-3 text-text-primary' + (embedded ? '' : ' min-h-[300px]'),
+        ...(label ? { 'aria-label': label, role: 'textbox', 'aria-multiline': 'true' } : {}),
       },
       clipboardTextSerializer: (slice) => serializeClipboardText(slice),
       handlePaste: (view, event) => {
@@ -61,15 +66,16 @@ export function TipTapEditor({ content, onUpdate, afterToolbar }: TipTapEditorPr
         return true
       },
     },
-    onSelectionUpdate: () => {},
+    onFocus: () => onActivate?.(),
   })
 
-  useEffect(() => {
-    if (editor) {
-      setEditorInstance(editor)
+  useLayoutEffect(() => {
+    if (!editor || !active) return
+    setEditorInstance(editor)
+    return () => {
+      if (useEditorStore.getState().editor === editor) setEditorInstance(null)
     }
-    return () => setEditorInstance(null)
-  }, [editor, setEditorInstance])
+  }, [active, editor, setEditorInstance])
 
   const insertText = useCallback((text: string) => {
     try {
@@ -78,6 +84,8 @@ export function TipTapEditor({ content, onUpdate, afterToolbar }: TipTapEditorPr
       // ignore
     }
   }, [editor])
+
+  if (embedded) return <EditorContent editor={editor} className="reflection-body" onClick={onActivate} />
 
   if (!editor && content === undefined) {
     return <FallbackEditor onUpdate={onUpdate} />

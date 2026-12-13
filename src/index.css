@@ -10,7 +10,10 @@
 
 :root {
   --layout-gap-scale: 1;
-  --ui-motion-duration: 0.18s;
+  --ui-motion-duration: 0.13s;
+  --ui-view-duration: 0.2s;
+  --ui-panel-duration: 0.27s;
+  --ui-panel-ease: ease;
   --page-gutter: clamp(20px, 2.35cqw, 44px);
   --page-block-gap: clamp(20px, 2cqw, 32px);
   /* Forms and reading views stay bounded; browsing views fill the workspace. */
@@ -66,6 +69,50 @@
   transition-duration: var(--ui-motion-duration) !important;
 }
 
+/* Hover changes only the overlay. Keep icon centers and name wrapping stable. */
+.app-sidebar {
+  transition: width var(--ui-panel-duration) var(--ui-panel-ease),
+    background-color var(--ui-view-duration), box-shadow var(--ui-view-duration);
+}
+
+.app-sidebar[data-dragging='true'] {
+  transition: none;
+}
+
+.sidebar-row {
+  display: grid;
+  grid-template-columns: calc(var(--rail-width) - 1rem - 1px) minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+}
+
+.sidebar-row > :first-child {
+  justify-self: center;
+}
+
+.sidebar-name {
+  width: calc(var(--sidebar-width) - var(--rail-width) - 0.5rem);
+}
+
+.sidebar-label {
+  transition: opacity var(--ui-view-duration) ease;
+}
+
+.sidebar-entries {
+  margin-left: 1.25rem;
+  transition: margin-left var(--ui-panel-duration) var(--ui-panel-ease),
+    border-color var(--ui-view-duration);
+}
+
+.app-sidebar[data-compact='true'] .sidebar-label {
+  opacity: 0;
+}
+
+.app-sidebar[data-compact='true'] .sidebar-entries {
+  margin-left: -1px;
+  border-color: transparent;
+}
+
 body {
   font-family: var(--font-family, 'Quicksand', 'Nunito', sans-serif);
   background-color: var(--color-bg-primary, #FFF5F5);
@@ -105,8 +152,10 @@ body {
   container: note-body / inline-size;
 }
 
-@container note-body (min-width: 35rem) {
-  .editor-palette { position: relative; }
+.editor-tools { container: editor-tools / inline-size; }
+@container editor-tools (min-width: 35rem) {
+  .editor-palette, .editor-emoji { position: relative; }
+  .editor-emoji .emoji-popover { right: 0; max-width: none; }
 }
 
 @container app-content (max-width: 60rem) {
@@ -209,13 +258,6 @@ body {
 .note-excerpt { container: excerpt / size; }
 @container excerpt (min-height: 2.5rem) {
   .note-excerpt p { -webkit-line-clamp: 2; }
-}
-.note-paper {
-  color: var(--color-text-primary);
-  --color-text-primary: #362f37;
-  --color-text-secondary: #544858;
-  --color-text-muted: #655a65;
-  --color-bg-tertiary: #3c214212;
 }
 .note-viewport > * { min-width: 0; }
 .note-viewport a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
@@ -584,22 +626,23 @@ body {
 .settings-tabs button {
   @apply relative flex items-center gap-2 px-1 py-4 text-sm font-medium text-text-secondary transition-colors hover:text-text-primary;
 }
-.settings-tabs button[aria-current] { @apply font-semibold text-text-primary; }
+.settings-tabs button[aria-current] { @apply text-text-primary; }
 .settings-tabs button[aria-current] svg { color: var(--color-accent); }
 
 .settings-scroll {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--page-block-gap) var(--settings-inset);
 }
 
-.settings-scroll:not([hidden]) {
-  animation: show-settings var(--ui-motion-duration) ease-out;
+.settings-scroll:not([hidden]), .song-view {
+  animation: pane-reveal var(--ui-view-duration) cubic-bezier(.22, 1, .36, 1);
 }
 
-@keyframes show-settings {
-  from { opacity: 0.65; translate: 0 3px; }
+@keyframes pane-reveal {
+  from { opacity: .42; }
 }
 
 .preference-panel {
@@ -787,8 +830,6 @@ body {
 
 @container app-content (max-width: 42rem) {
   .note-actions { gap: 0.5rem; }
-  .note-styles > button { min-width: 2.5rem; padding-inline: 0.5rem; }
-  .note-styles > button > span { display: none; }
 }
 
 @media (max-height: 760px) {

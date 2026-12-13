@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { BookOpen, BookPlus, ChevronRight, FileText, Heart, ImageIcon, PenLine, Plus, Tag } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { NotebookMark } from '../components/features/home/NotebookMark'
+import { useRoutePending } from '../components/layout/routeReveal'
 import { OverviewStats } from '../components/features/home/OverviewStats'
 import { RecordHeatmap } from '../components/features/home/RecordHeatmap'
 import { fetchHomeOverview, type HomeOverview } from '../features/home/homeOverview'
@@ -15,6 +16,7 @@ export function HomePage() {
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [today, setToday] = useState(() => new Date())
+  useRoutePending(!overview && !failed)
 
   useEffect(() => {
     const midnight = new Date(today).setHours(24, 0, 0, 0)

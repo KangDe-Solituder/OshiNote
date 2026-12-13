@@ -14,6 +14,7 @@ const OshiDetailPage = lazy(() => import('./pages/OshiDetailPage').then((module)
 const OshiOverviewPage = lazy(() => import('./pages/OshiOverviewPage').then((module) => ({ default: module.OshiOverviewPage })))
 const JournalHomePage = lazy(() => import('./pages/JournalHomePage').then((module) => ({ default: module.JournalHomePage })))
 const JournalEditorPage = lazy(() => import('./pages/JournalEditorPage').then((module) => ({ default: module.JournalEditorPage })))
+const SongsPage = lazy(() => import('./pages/SongsPage'))
 const OshiTagsPage = lazy(() => import('./pages/OshiTagsPage').then((module) => ({ default: module.OshiTagsPage })))
 const NoteEditorPage = lazy(() => import('./pages/NoteEditorPage').then((module) => ({ default: module.NoteEditorPage })))
 const TagsPage = lazy(() => import('./pages/TagsPage').then((module) => ({ default: module.TagsPage })))
@@ -36,6 +37,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="oshis/:oshiId/journal" element={<Navigate to="/journal" replace />} />
     <Route path="oshis/:oshiId/journal/pages/:pageId/edit" element={<JournalEditorPage />} />
     <Route path="oshis/:oshiId/illustrations" element={<OshiIllustrationsPage />} />
+    <Route path="oshis/:oshiId/songs" element={<SongsPage />} />
     <Route path="oshis/:oshiId/tags" element={<OshiTagsPage />} />
     <Route path="oshis/:oshiId/notes/new" element={<NoteEditorPage />} />
     <Route path="oshis/:oshiId/notes/:noteId" element={<NoteEditorPage />} />

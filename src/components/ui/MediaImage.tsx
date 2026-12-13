@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import clsx from 'clsx'
+import { useRoutePending } from '../layout/routeReveal'
 import { ImageIcon } from 'lucide-react'
 import {
   discardCachedMediaUrl,
@@ -52,12 +53,13 @@ export function MediaImage({
   const [src, setSrc] = useState(() => getCachedMediaUrlWithFallback(path, fallbackPath))
   const [sourceIndex, setSourceIndex] = useState(0)
   const [failed, setFailed] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [loadedUrl, setLoadedUrl] = useState('')
+  const loaded = !!src && src === loadedUrl
+  useRoutePending(eager && !loaded && !failed)
 
   useEffect(() => {
     setSourceIndex(0)
     setFailed(false)
-    setLoaded(false)
     setSrc(getCachedMediaUrlWithFallback(candidates[0], candidates[1]))
   }, [candidates])
 
@@ -110,7 +112,7 @@ export function MediaImage({
       src={src}
       alt={alt}
       className={clsx(
-        'bg-bg-tertiary transition-opacity duration-300',
+        'bg-bg-tertiary transition-opacity duration-[var(--ui-motion-duration)]',
         loaded ? 'opacity-100' : 'opacity-0',
         className
       )}
@@ -120,10 +122,10 @@ export function MediaImage({
       style={imgStyle}
       ref={(el) => {
         elementRef.current = el
-        if (el?.complete && el.naturalWidth > 0) setLoaded(true)
+        if (el?.complete && el.naturalWidth > 0) setLoadedUrl(src)
       }}
       onLoad={() => {
-        setLoaded(true)
+        setLoadedUrl(src)
         onLoad?.()
       }}
       onError={handleImageError}

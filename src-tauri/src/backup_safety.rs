@@ -37,7 +37,7 @@ pub fn sanitized_copy(source: &Path, output: &Path) -> Result<(), String> {
         let mut copy = sqlx::SqliteConnection::connect_with(&sqlx::sqlite::SqliteConnectOptions::new().filename(output)).await.map_err(|e| e.to_string())?;
         sqlx::query("PRAGMA secure_delete = ON").execute(&mut copy).await.map_err(|e| e.to_string())?;
         // Settings have a closed list of portable UI preferences. Connection locations and credentials are device-local.
-        sqlx::query("DELETE FROM settings WHERE key NOT IN ('theme','glassEnabled','customBg','bgFilters','hotkeys','fontSize','uiMotionDuration','textTone','simpleMode','locale','checkUpdatesOnStartup','stampSoundEnabled','ftsIndexRebuilt')").execute(&mut copy).await.map_err(|e| e.to_string())?;
+        sqlx::query("DELETE FROM settings WHERE key NOT IN ('theme','glassEnabled','customBg','bgFilters','hotkeys','fontSize','uiMotionDuration','reflectionLayout','textTone','simpleMode','locale','checkUpdatesOnStartup','stampSoundEnabled','ftsIndexRebuilt')").execute(&mut copy).await.map_err(|e| e.to_string())?;
         // Transient sync records may contain previous settings payloads. Restore already starts a fresh association.
         for table in ["sync_state", "sync_conflicts"] {
             let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name=? AND type='table'").bind(table).fetch_one(&mut copy).await.map_err(|e| e.to_string())?;

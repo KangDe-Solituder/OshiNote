@@ -298,7 +298,6 @@ export type UiMotionDuration = 'off' | 'fast' | 'normal' | 'slow'
 export type TextTone = 'colored' | 'neutral'
 
 export type ViewMode = 'card' | 'list' | 'graph' | 'journal'
-export type CardStyle = 'basic' | 'sticky' | 'bookshelf' | 'postcard'
 export type JournalStickerStyle = 'sticky' | 'memo' | 'ticket'
 export type JournalTapeStyle = 'washi' | 'grid' | 'dots' | 'stripe' | 'torn'
 export type JournalItemStyle = JournalStickerStyle | JournalTapeStyle
@@ -478,7 +477,9 @@ export interface GlobalNoteSearchParams {
   pageSize: number
 }
 
-export interface NoteLibraryItem extends Note {
+export type NoteListItem = Pick<Note, 'id' | 'oshi_id' | 'title' | 'plain_text' | 'favorite' | 'tags' | 'created_at'>
+
+export interface NoteLibraryItem extends NoteListItem {
   oshi_name: string | null
   oshi_avatar: string | null
   oshi_color: string | null

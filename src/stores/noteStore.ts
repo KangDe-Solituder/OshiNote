@@ -1,14 +1,13 @@
 import { create } from 'zustand'
-import type { Note, CreateNoteInput, UpdateNoteInput, SearchParams, ViewMode, CardStyle } from '../types'
+import type { Note, NoteListItem, CreateNoteInput, UpdateNoteInput, SearchParams, ViewMode } from '../types'
 import * as noteService from '../features/notes/noteService'
 
 interface NoteState {
-  notes: Note[]
+  notes: NoteListItem[]
   totalNotes: number
   currentPage: number
   pageSize: number
   viewMode: ViewMode
-  cardStyle: CardStyle
   searchQuery: string
   tagFilter: string | null
   loading: boolean
@@ -23,7 +22,6 @@ interface NoteState {
   toggleFavorite: (id: string) => Promise<void>
 
   setViewMode: (mode: ViewMode) => void
-  setCardStyle: (style: CardStyle) => void
   setSearchQuery: (q: string) => void
   setTagFilter: (tag: string | null) => void
   setPage: (page: number) => void
@@ -37,7 +35,6 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   currentPage: 1,
   pageSize: 20,
   viewMode: 'card',
-  cardStyle: 'basic',
   searchQuery: '',
   tagFilter: null,
   loading: false,
@@ -47,7 +44,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
     const request = ++requestSequence
     set({ loading: true, error: null })
     try {
-      const result = await noteService.fetchNotesByOshi(oshiId, params)
+      const result = await noteService.fetchNoteListByOshi(oshiId, params)
       if (request !== requestSequence) return
       set({
         notes: result.notes,
@@ -57,7 +54,7 @@ export const useNoteStore = create<NoteState>((set, get) => ({
       })
     } catch (e) {
       if (request !== requestSequence) return
-      set({ error: String(e), loading: false })
+      set({ notes: [], totalNotes: 0, error: String(e), loading: false })
     }
   },
 
@@ -121,7 +118,6 @@ export const useNoteStore = create<NoteState>((set, get) => ({
   },
 
   setViewMode: (mode) => set({ viewMode: mode }),
-  setCardStyle: (style) => set({ cardStyle: style }),
   setSearchQuery: (q) => set({ searchQuery: q }),
   setTagFilter: (tag) => set({ tagFilter: tag }),
   setPage: (page) => set({ currentPage: page }),

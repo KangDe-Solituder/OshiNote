@@ -20,6 +20,9 @@ export function captureJournalLayout(draft: JournalCompositionDraft, id: string,
     if (isRecord(style.regionPaper)) style.regionPaper = { ...style.regionPaper, entry: { id: '', kind: 'note', title: '', text: '', date: '' } }
     // Retain typography, but don't carry last week's words or source IDs forward.
     if (isRecord(style.noteCard)) { delete style.noteCard.titleText; delete style.noteCard.bodyText }
+    if (isRecord(style.ticket)) style.ticket = { ...style.ticket, image: '', date: '', platform: '' }
+    delete style.reflectionDate
+    delete style.reflectionIndex
     delete style.text
     if (item.itemType === 'material' && item.materialId) {
       if (getJournalMaterialDefinition(item.materialId)?.kind === 'paper') { style.noteCard = { ...(isRecord(style.noteCard) ? style.noteCard : {}), titleText: '', bodyText: '' }; style.locked = false }

@@ -99,7 +99,7 @@ pub async fn execute_sync_transaction(
 }
 
 fn validate_statements(statements: &[SyncDatabaseStatement]) -> Result<(), String> {
-    const TABLES: &[&str] = &["oshis", "archives", "notes", "note_images", "illustrations", "journal_books", "journal_pages", "journal_items", "journal_images", "templates", "stamps", "resource_assets", "resource_versions", "oshi_schedules", "oshi_schedule_overrides", "settings"];
+    const TABLES: &[&str] = &["oshis", "songbooks", "archives", "notes", "note_images", "illustrations", "journal_books", "journal_pages", "journal_items", "journal_images", "templates", "stamps", "resource_assets", "resource_versions", "oshi_schedules", "oshi_schedule_overrides", "settings"];
     if statements.len() > 100_000 { return Err("Transaction has too many operations.".into()); }
     let mut budget = 0usize;
     for statement in statements {

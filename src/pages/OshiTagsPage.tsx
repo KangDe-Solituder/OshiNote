@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Tag } from 'lucide-react'
+import { useRoutePending } from '../components/layout/routeReveal'
 import { getTagsByOshi } from '../features/notes/noteService'
 import { fetchOshiById } from '../features/oshis/oshiService'
 import type { Oshi } from '../types'
@@ -10,7 +11,8 @@ import { PAGE_CONTENT_CLASS, PAGE_DASHBOARD_FRAME_CLASS, PAGE_HEADER_CLASS } fro
 export function OshiTagsPage() {
   const { t } = useI18n()
   const { oshiId } = useParams<{ oshiId: string }>()
-  const [oshi, setOshi] = useState<Oshi | null>(null)
+  const [oshi, setOshi] = useState<Oshi | null>()
+  useRoutePending(oshi === undefined)
   const [tags, setTags] = useState<{ tag: string; count: number }[]>([])
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function OshiTagsPage() {
         setOshi(oshiRecord)
         setTags(tagRows)
       })
-      .catch(() => {})
+      .catch(() => setOshi(null))
   }, [oshiId])
 
   if (!oshiId) return null

@@ -112,9 +112,9 @@ export function layoutRegion(region: JournalRegion, width: number, height: numbe
   })
 }
 /** Inverse rotation makes drops agree with the visible, rotated container. */
-export function regionAtPoint(items: JournalDraftItem[], point: { x: number; y: number }): JournalDraftItem | undefined {
+export function regionAtPoint(items: JournalDraftItem[], point: { x: number; y: number }, accepts = (item: JournalDraftItem) => !!readRegion(item.stylePayload)): JournalDraftItem | undefined {
   return [...items].sort((a, b) => b.zIndex - a.zIndex).find(item => {
-    if (item.staged || !readRegion(item.stylePayload) || parseStylePayload(item.stylePayload).locked === true) return false
+    if (item.staged || !accepts(item) || parseStylePayload(item.stylePayload).locked === true) return false
     const angle = -item.rotation * Math.PI / 180, dx = point.x - item.x - item.width / 2, dy = point.y - item.y - item.height / 2
     return Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)) <= item.width / 2 && Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle)) <= item.height / 2
   })

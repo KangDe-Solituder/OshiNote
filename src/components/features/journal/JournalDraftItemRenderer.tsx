@@ -1,3 +1,5 @@
+import { JournalTicket } from './JournalTicket'
+import { readTicket } from '../../../features/journal/tickets'
 import { readRegionPaper } from '../../../features/journal/journalRegionItems'
 import { JournalRegionPaper } from './JournalRegionPaper'
 import { ImageIcon } from 'lucide-react'
@@ -23,6 +25,8 @@ import { JournalRegionView } from './JournalRegionView'
 
 export function JournalDraftItemRenderer({ item, note, illustration, journalImage, editing = false }: { item: JournalDraftItem; note?: Note; illustration?: Illustration; journalImage?: JournalImage; editing?: boolean }) {
   const { t } = useI18n()
+  const ticket = item.itemType === 'material' && readTicket(item.stylePayload)
+  if (ticket) return <JournalTicket item={item} ticket={ticket} />
   const material = item.itemType === 'material' ? resolveMaterialSnapshot(item.materialSnapshot, item.materialId) : null
   const stylePayload = { ...material?.defaultStyle, ...getMaterialStylePayload(item.stylePayload) }
   const region = item.itemType === 'material' ? readRegion(item.stylePayload) : null

@@ -1,3 +1,7 @@
+import { stageReflections } from '../../../features/journal/journalReflections'
+import { readNoteParts } from '../../../features/notes/noteParts'
+import { JournalReflectionPicker } from './JournalReflectionPicker'
+import { createTicket, patchTicket, readTicket } from '../../../features/journal/tickets'
 import { captureJournalLayout, readReusableLayout } from '../../../features/journal/journalReusableLayouts'
 import { createResourceTemplate, fetchResourceTemplates } from '../../../features/templates/templateService'
 import { createCompositionDraft } from '../../../features/journal/journalDraftAdapters'
@@ -8,22 +12,19 @@ import { ArrowLeft, ImageIcon, Loader2, Sparkles, Undo2, Redo2, Settings2 } from
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { createPortal } from 'react-dom'
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
 import { MediaImage } from '../../ui/MediaImage'
 import { PAGE_HEADER_CLASS } from '../../layout/pageShell'
-import { useUiMotionSeconds } from '../../features/themes/uiMotion'
+import { useMotionTiming, usePageTransition } from '../../features/themes/uiMotion'
 import { useI18n } from '../../../i18n/useI18n'
 import type { Illustration, JournalPage, JournalDraftItem, JournalImage, JournalPageOrientation, Note, Oshi, Stamp, StampInput } from '../../../types'
 import { fetchAllOshis } from '../../../features/oshis/oshiService'
 import { fetchNotesByOshi } from '../../../features/notes/noteService'
 import { fetchIllustrationById, fetchIllustrations } from '../../../features/illustrations/illustrationService'
 import { createJournalPageFromDraft, fetchRecentJournalPages, fetchJournalItems } from '../../../features/journal/journalService'
-import {
-  consumeWeeklyHandoff,
-  type WeeklyRecapHandoff,
-} from '../../../features/journal/weeklyRecap'
+import type { WeeklyRecapHandoff } from '../../../features/journal/weeklyRecap'
 import { storeJournalImage, validateJournalImageFile } from '../../../features/journal/journalImageService'
 import { fetchJournalImages } from '../../../features/journal/journalImageService'
 import { getJournalPageSize } from '../../../features/journal/journalLayout'
@@ -88,7 +89,8 @@ interface JournalCreationFlowProps {
 
 export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', initialDraft, onSaveDraft, onCancelEdit }: JournalCreationFlowProps = {}) {
   const { t } = useI18n()
-  const motionSeconds = useUiMotionSeconds()
+  const timing = useMotionTiming()
+  const pageTransition = usePageTransition()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { pageId } = useParams()
@@ -102,14 +104,13 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
       .filter((item) => item.itemType === 'illustration' && item.sourceId)
       .map((item) => item.sourceId!)))
   )
-  const [stepIndex, setStepIndex] = useState(editMode && initialStep !== 'setup' ? 1 : 0)
+  // Keep the handoff scoped to this navigation, even if React retries the first render.
+  const handoff: WeeklyRecapHandoff | undefined = useLocation().state?.handoff
+  const weeklyHandoff = !editMode && handoff?.oshiId === queryOshiId ? handoff : null
+  const [stepIndex, setStepIndex] = useState((editMode && initialStep !== 'setup') || weeklyHandoff?.tickets ? 1 : 0)
   const step = STEPS[stepIndex]
-  const weeklyHandoffRef = useRef<WeeklyRecapHandoff | null | undefined>(undefined)
-  if (weeklyHandoffRef.current === undefined) {
-    weeklyHandoffRef.current = editMode ? null : consumeWeeklyHandoff()
-  }
-  const weeklyHandoff = weeklyHandoffRef.current
   const [oshis, setOshis] = useState<Oshi[]>([])
+  const [pickingNote, setPickingNote] = useState<Note | null>(null)
   const [notes, setNotes] = useState<Note[]>([])
   const [illustrations, setIllustrations] = useState<Illustration[]>([])
   const [journalImages, setJournalImages] = useState<JournalImage[]>([])
@@ -117,7 +118,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   const editor = useJournalHistory(() => ({
     oshiId: initialDraft?.oshiId || queryOshiId || weeklyHandoff?.oshiId || '',
     title: initialDraft?.title || weeklyHandoff?.title || '',
-    dateLabel: initialDraft?.dateLabel || weeklyHandoff?.dateLabel || String(new Date().getFullYear()),
+    dateLabel: initialDraft?.dateLabel ?? weeklyHandoff?.dateLabel ?? String(new Date().getFullYear()),
     description: initialDraft?.description || '',
     templateId: queryTemplate?.id || null,
     background: initialDraft?.background || weeklyHandoff?.background || queryTemplate?.background || 'sakura',
@@ -315,6 +316,23 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   }
 
 
+  function changeOshi(id: string) {
+    if (id === selectedOshiId) return
+    const isPersonal = (item: JournalDraftItem) => item.itemType !== 'material'
+      || !!readTicket(item.stylePayload)
+      || typeof parseStylePayload(item.stylePayload).reflectionIndex === 'number'
+    if (items.some(item => isPersonal(item) || readRegion(item.stylePayload)?.entries.length)
+      && !window.confirm(t('journalEdit.changeOshi'))) return
+    changeDocument(current => ({
+      ...current,
+      oshiId: id,
+      items: current.items.filter(item => !isPersonal(item)).map(item => {
+        const region = readRegion(item.stylePayload)
+        return region ? writeRegion(item, { ...region, entries: [] }) : item
+      }),
+    }))
+  }
+
   function requestTemplateChange(templateId: string | null) {
     if (templateId === selectedTemplateId) return
     const hasUserContent = items.some((item) => !item.templateGenerated) || Boolean(stampDraft)
@@ -429,7 +447,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   function resourceEntry(payload: DragPayload): RegionEntry | null {
     if (payload.kind === 'staged') {
       const item = items.find(entry => entry.draftId === payload.id)
-      if (!item || isItemLocked(item)) return null
+      if (!item || isItemLocked(item) || readTicket(item.stylePayload)) return null
       const paper = paperEntry(item)
       if (paper) return paper
       if (!item.sourceId) return null
@@ -445,7 +463,21 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   }
 
   function collectResource(payload: DragPayload, point: { x: number; y: number }): boolean {
-    const target = regionAtPoint(items, point), entry = resourceEntry(payload)
+    const entry = resourceEntry(payload)
+    const target = regionAtPoint(items, point, item => !!readRegion(item.stylePayload) || !!readTicket(item.stylePayload))
+    if (target && readTicket(target.stylePayload)) {
+      if (entry?.kind === 'image' && entry.path) {
+        const withImage = patchTicket(target, { image: entry.path })
+        if (!readTicket(withImage.stylePayload)?.style.image) return false
+        setItems(current => current.map(row => row.draftId === target.draftId ? withImage : row))
+      } else if (entry?.kind === 'note' && (entry.title || entry.text)) {
+        const updated = patchTicket(target, { setlist: false, date: entry.date.slice(0, 16).replace('T', ' ') })
+        updated.stylePayload = JSON.stringify({ ...parseStylePayload(updated.stylePayload), noteCard: { titleText: entry.title, bodyText: entry.text } })
+        setItems(current => current.map(row => row.draftId === target.draftId ? updated : row))
+      } else return false
+      setSelectedItemId(target.draftId)
+      return true
+    }
     if (!target || !entry) return false
     setItems(current => collectRegionEntry(current, target.draftId, entry, payload.kind === 'staged' ? payload.id : undefined))
     return true
@@ -492,6 +524,13 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   /** Click or drop a drawer resource onto the work board: stage it for later placement. */
   function stageDraftItem(payload: DragPayload) {
     if (payload.kind === 'staged') return
+    if (payload.kind === 'note') {
+      const note = notesById.get(payload.id)
+      if (note && readNoteParts(note).length > 1) {
+        setPickingNote(note)
+        return
+      }
+    }
     if ((payload.kind === 'note' && placedNoteIds.has(payload.id)) || (payload.kind === 'illustration' && placedIllustrationIds.has(payload.id))) return
     const base = getDraftItemBase(payload)
     if (!base) return
@@ -536,6 +575,9 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   }
 
   function getDraftItemBase(payload: DragPayload): Omit<JournalDraftItem, 'draftId' | 'x' | 'y' | 'zIndex'> | null {
+    if (payload.kind === 'region' && payload.id === 'ticket') {
+      return createTicket({ title: t('ticket.name') }, items.filter(item => readTicket(item.stylePayload)).length)
+    }
     if (payload.kind === 'region') return createRegionItem(payload.id === 'strips' ? 'strips' : 'notes', '')
     if (payload.kind === 'note') {
       const note = notesById.get(payload.id)
@@ -677,11 +719,11 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
 
       <AnimatePresence mode="wait">
         {step.id === 'setup' ? (
-          <motion.div key="setup" className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: motionSeconds, ease: 'easeOut' }}>
+          <motion.div key="setup" className="flex min-h-0 flex-1 flex-col" {...pageTransition}>
             <JournalSetupStep
               oshis={oshis}
               selectedOshiId={selectedOshiId}
-              onOshiChange={id => { if (id === selectedOshiId) return; if (items.some(item => item.itemType !== 'material' || readRegion(item.stylePayload)?.entries.length) && !window.confirm(t('journalEdit.changeOshi'))) return; changeDocument(current => ({ ...current, oshiId: id, items: current.items.filter(item => item.itemType === 'material').map(item => { const region = readRegion(item.stylePayload); return region ? writeRegion(item, { ...region, entries: [] }) : item }) })) }}
+              onOshiChange={changeOshi}
               title={title}
               onTitleChange={setTitle}
               dateLabel={dateLabel}
@@ -705,21 +747,21 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
             />
           </motion.div>
         ) : (
-          <motion.div key="draft" className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: motionSeconds, ease: 'easeOut' }}>
+          <motion.div key="draft" className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden" {...pageTransition}>
             <JournalStepRail stepId={step.id} onStepChange={(nextStep) => setStepIndex(STEPS.findIndex((item) => item.id === nextStep))} onHoverChange={setDrawerHoverOpen} />
             <JournalEdgeDrawer
               open={drawerOpen}
               pinned={drawerPinned}
               dock={effectiveDrawerDock}
-              motionSeconds={motionSeconds}
+              motionSeconds={timing.panel}
               onPinnedChange={setDrawerPinned}
               onDockChange={setDrawerDock}
               onHoverChange={setDrawerHoverOpen}
               label={t(step.labelKey as never)}
             >
               <AnimatePresence mode="wait">
-                <motion.div key={step.id} initial={{ opacity: 0, x: effectiveDrawerDock === 'right' ? 10 : -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: effectiveDrawerDock === 'right' ? -10 : 10 }} transition={{ duration: motionSeconds, ease: 'easeOut' }}>
-                  {step.id === 'notes' && <JournalNotesDrawer notes={notes} loading={loadingResources} query={noteQuery} filter={noteFilter} page={notePage} placedIds={placedNoteIds} onQueryChange={setNoteQuery} onFilterChange={setNoteFilter} onPageChange={setNotePage} onPointerPlace={startPointerResourceDrag} />}
+                <motion.div key={step.id} initial={{ opacity: 0, x: effectiveDrawerDock === 'right' ? 10 : -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: effectiveDrawerDock === 'right' ? -10 : 10 }} transition={{ duration: timing.viewEnter, ease: 'easeOut' }}>
+                  {step.id === 'notes' && <JournalNotesDrawer notes={notes} loading={loadingResources} query={noteQuery} filter={noteFilter} page={notePage} placedIds={placedNoteIds} onQueryChange={setNoteQuery} onFilterChange={setNoteFilter} onPageChange={setNotePage} onPickParts={setPickingNote} onPointerPlace={startPointerResourceDrag} />}
                   {step.id === 'images' && <JournalImagesDrawer illustrations={selectableIllustrations} journalImages={journalImages.filter(image => !image.archived)} placedJournalImageIds={placedJournalImageIds} loading={loadingResources} query={imageQuery} filter={imageFilter} page={imagePage} placedIds={placedIllustrationIds} onQueryChange={setImageQuery} onFilterChange={setImageFilter} onPageChange={setImagePage} onPointerPlace={startPointerResourceDrag} />}
                   {step.id === 'materials' && <JournalMaterialsDrawer kind={materialKind} group={materialGroup} page={materialPage} onKindChange={setMaterialKind} onGroupChange={setMaterialGroup} onPageChange={setMaterialPage} onPointerPlace={startPointerResourceDrag} />}
                   {step.id === 'regions' && <JournalRegionsDrawer items={items} selectedId={selectedItemId} onSelect={setSelectedItemId} onRemove={removeItem} onPointerPlace={startPointerResourceDrag} onAdd={kind => addDraftItem({ kind: 'region', id: kind })} />}
@@ -797,6 +839,13 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
           </div>
         </div>
       </Modal>
+      {pickingNote && <JournalReflectionPicker note={pickingNote} mainPlaced={placedNoteIds.has(pickingNote.id)}
+        onClose={() => setPickingNote(null)} onStage={clips => {
+          setItems(current => stageReflections(current, pickingNote, clips))
+          setDrawerHovered(false)
+          setSelectedItemId(null)
+          setPickingNote(null)
+        }} />}
       <DragGhostPreview ghost={dragGhost} items={items} notesById={notesById} illustrationsById={illustrationsById} journalImagesById={journalImagesById} />
     </div>
   )
@@ -809,6 +858,10 @@ function DragGhostPreview({ ghost, items, notesById, illustrationsById, journalI
   if (payload.kind === 'staged') {
     const stagedItem = items.find((item) => item.draftId === (payload as { id: string }).id)
     if (!stagedItem) return null
+    const paper = paperEntry(stagedItem)
+    if (paper?.text) return createPortal(
+      <div className="pointer-events-none fixed z-[120] w-40 -translate-x-1/2 -translate-y-1/2 rotate-[-2deg] rounded-lg bg-[#ffe3ec] p-3 text-xs text-[#604058] shadow-xl"
+        style={{ left: ghost.x, top: ghost.y }}><p className="line-clamp-4">{paper.text}</p></div>, document.body)
     payload = stagedItem.itemType === 'material'
       ? { kind: 'material', id: stagedItem.materialId || '' }
       : stagedItem.itemType === 'image'
@@ -816,7 +869,7 @@ function DragGhostPreview({ ghost, items, notesById, illustrationsById, journalI
         : { kind: stagedItem.itemType, id: stagedItem.sourceId || '' } as DragPayload
   }
   const style = { left: ghost.x, top: ghost.y }
-  if (payload.kind === 'region') return createPortal(<div className="pointer-events-none fixed z-[120] rounded-xl border border-border-color bg-bg-card p-5 text-accent shadow-xl" style={style}>{t(payload.id === 'strips' ? 'journalRegions.strips' : 'journalRegions.notes')}</div>, document.body)
+  if (payload.kind === 'region') return createPortal(<div className="pointer-events-none fixed z-[120] rounded-xl border border-border-color bg-bg-card p-5 text-accent shadow-xl" style={style}>{t(payload.id === 'ticket' ? 'ticket.name' : payload.id === 'strips' ? 'journalRegions.strips' : 'journalRegions.notes')}</div>, document.body)
   if (payload.kind === 'material') {
     const material = getJournalMaterialDefinition(payload.id)
     if (!material) return null

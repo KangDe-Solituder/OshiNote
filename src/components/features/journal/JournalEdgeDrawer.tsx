@@ -1,3 +1,4 @@
+import { MOTION_EASING } from '../themes/uiMotion'
 import clsx from 'clsx'
 import { GripHorizontal, GripVertical, Pin, PinOff } from 'lucide-react'
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
@@ -30,9 +31,8 @@ export function JournalEdgeDrawer({
   const dragRef = useRef<{ x: number; y: number; dragging: boolean } | null>(null)
   const [dockHint, setDockHint] = useState<JournalDrawerDock | null>(null)
   const horizontal = dock === 'top' || dock === 'bottom'
-  const animated = motionSeconds > 0
   // Same easing family as the work board tray so both drawers feel identical.
-  const panelTransition = { duration: animated ? motionSeconds + 0.08 : 0, ease: [0.16, 1, 0.3, 1] as const }
+  const panelTransition = { duration: motionSeconds, ease: MOTION_EASING.panel }
   const closedOffset = dock === 'left' || dock === 'top' ? '-100%' : '100%'
   const panelAnimate = open
     ? { opacity: 1, ...(horizontal ? { y: 0 } : { x: 0 }) }

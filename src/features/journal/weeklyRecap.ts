@@ -5,7 +5,6 @@ import { fetchIllustrations } from '../illustrations/illustrationService'
 import { createImageStylePayload, createNoteCardStylePayload } from './journalItemStyles'
 import { getDefaultIllustrationItemSize } from './journalItemSizing'
 
-const HANDOFF_KEY = 'oshinote.journalCreate.weeklyHandoff'
 const MAX_WEEKLY_NOTES = 12
 const MAX_WEEKLY_ILLUSTRATIONS = 8
 
@@ -14,6 +13,7 @@ export interface WeeklyRecapHandoff {
   title: string
   dateLabel: string
   background: string
+  tickets?: boolean
   orientation: 'landscape'
   items: JournalDraftItem[]
 }
@@ -96,26 +96,5 @@ export async function buildWeeklyRecap(oshiId: string, weekStartKey: string, wee
     },
     noteCount: noteIds.size,
     illustrationCount,
-  }
-}
-
-export function stashWeeklyHandoff(handoff: WeeklyRecapHandoff): void {
-  try {
-    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff))
-  } catch {
-    // Session storage may be unavailable in restricted contexts.
-  }
-}
-
-/** Read-and-clear the pending weekly recap handoff (consumed by the creation flow). */
-export function consumeWeeklyHandoff(): WeeklyRecapHandoff | null {
-  try {
-    const raw = sessionStorage.getItem(HANDOFF_KEY)
-    if (!raw) return null
-    sessionStorage.removeItem(HANDOFF_KEY)
-    const parsed = JSON.parse(raw) as WeeklyRecapHandoff
-    return parsed && Array.isArray(parsed.items) ? parsed : null
-  } catch {
-    return null
   }
 }

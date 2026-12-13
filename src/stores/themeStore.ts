@@ -13,7 +13,11 @@ const FONT_SIZE_MAP: Record<FontSize, string> = {
   large: '18px',
 }
 
+export type ReflectionLayout = 'cards' | 'lines'
+
 interface ThemeState {
+  reflectionLayout: ReflectionLayout
+  setReflectionLayout: (layout: ReflectionLayout) => void
   currentTheme: ThemeId
   glassEnabled: boolean
   customBackground: string | null
@@ -100,6 +104,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   themeHotkeys: { ...DEFAULT_HOTKEYS },
   fontSize: 'medium',
   uiMotionDuration: 'normal',
+  reflectionLayout: 'cards',
+  setReflectionLayout: (layout) => {
+    set({ reflectionLayout: layout })
+    queueAppearance('reflectionLayout', layout)
+  },
   textTone: 'colored',
   simpleMode: false,
   persistenceError: null,
@@ -162,7 +171,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     try {
       const db = await getDb()
       const rows = await db.select<{ key: string; value: string }[]>(
-        "SELECT key, value FROM settings WHERE key IN ('theme', 'glassEnabled', 'customBg', 'bgFilters', 'hotkeys', 'fontSize', 'uiMotionDuration', 'textTone', 'simpleMode')"
+        "SELECT key, value FROM settings WHERE key IN ('theme', 'glassEnabled', 'customBg', 'bgFilters', 'hotkeys', 'fontSize', 'uiMotionDuration', 'reflectionLayout', 'textTone', 'simpleMode')"
       )
       const merged = new Map(rows.map(row => [row.key, row.value]))
       for (const [key, value] of Object.entries(pendingAppearance())) merged.set(key, value)
@@ -226,6 +235,9 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
               set({ fontSize: row.value })
               applyFontSize(row.value)
             }
+            break
+          case 'reflectionLayout':
+            set({ reflectionLayout: row.value === 'lines' ? 'lines' : 'cards' })
             break
           case 'uiMotionDuration':
             if (row.value === 'off' || row.value === 'fast' || row.value === 'normal' || row.value === 'slow') {

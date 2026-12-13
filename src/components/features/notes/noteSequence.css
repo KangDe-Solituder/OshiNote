@@ -1,0 +1,109 @@
+.note-sequence {
+  --sheet-fill: color-mix(in srgb, var(--color-bg-card) 68%, var(--color-bg-primary));
+  --sheet-gap: clamp(.65rem, 1.5cqw, 1rem);
+  --focus-ink: color-mix(in srgb, var(--color-accent) 76%, transparent);
+  --focus-halo: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.reflection-controls {
+  border-radius: 1rem;
+  background: var(--sheet-fill);
+}
+
+.reflection-controls > :first-child { border-radius: 1rem 1rem 0 0; }
+.reflection-scroll {
+  margin-top: var(--sheet-gap);
+  overflow-anchor: auto;
+  padding: 3px;
+  scroll-padding-block: 12px;
+}
+
+.reflection-sheet {
+  border-radius: .95rem;
+  border: 1px solid var(--color-border);
+  background: var(--sheet-fill);
+  transition: border-color var(--ui-motion-duration), box-shadow var(--ui-motion-duration);
+}
+
+.reflection-sheet + .reflection-sheet { margin-top: var(--sheet-gap); }
+
+.reflection-sheet[data-editing="true"] {
+  border-color: var(--focus-ink);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+.reflection-sheet[data-editing="true"] .reflection-heading > button:first-child { color: var(--color-accent); }
+
+.reflection-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 6.75rem;
+  transition: min-height var(--ui-panel-duration) var(--ui-panel-ease);
+}
+.reflection-body .oshinote-editor-content {
+  padding: .45rem clamp(1rem, 1.8cqw, 2rem) 1.1rem;
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+.reflection-sheet[data-editing="true"] .reflection-body { min-height: clamp(14rem, 34vh, 24rem); }
+.reflection-menu button {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  font-size: .8125rem;
+}
+.reflection-menu button:hover:enabled { background: var(--color-bg-secondary); }
+.reflection-menu button:disabled { opacity: .38; }
+
+@media (hover: hover) {
+  .reflection-sheet:not(:hover, :focus-within, [data-editing="true"]) .reflection-promote { opacity: 0; }
+}
+@container editor-tools (max-width: 50rem) {
+  .reflection-split span { display: none; }
+}
+
+/* One sheet shares a border and inset rules. Every passage keeps its own focus ring. */
+.note-sequence[data-layout="lines"] .reflection-list {
+  padding: .55rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--sheet-fill);
+}
+.note-sequence[data-layout="lines"] .reflection-sheet {
+  background: transparent;
+  border-color: transparent;
+  position: relative;
+  border-radius: .65rem;
+}
+.note-sequence[data-layout="lines"] .reflection-sheet[data-editing="true"] {
+  border-color: var(--focus-ink);
+  background: color-mix(in srgb, var(--color-accent) 3%, transparent);
+}
+.note-sequence[data-layout="lines"] .reflection-sheet + .reflection-sheet {
+  margin-top: 1.25rem;
+}
+.note-sequence[data-layout="lines"] .reflection-sheet + .reflection-sheet::before {
+  content: "";
+  position: absolute;
+  inset: calc(-.625rem - 1px) 1rem auto;
+  border-top: 1px solid color-mix(in srgb, var(--color-text-muted) 38%, transparent);
+}
+
+/* A single entry keeps the original full writing surface. */
+.note-sequence[data-layout="single"] .reflection-controls { border-radius: 1rem 1rem 0 0; }
+.note-sequence[data-layout="single"] .reflection-scroll {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-top: none;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--sheet-fill);
+}
+.note-sequence[data-layout="single"] :is(.reflection-list, .reflection-sheet, .reflection-body) {
+  display: grid;
+  min-height: 100%;
+  border: 0;
+  box-shadow: none;
+}
+.note-sequence[data-layout="single"] .reflection-body .oshinote-editor-content { padding-top: 1.25rem; }

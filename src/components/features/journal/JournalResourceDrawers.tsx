@@ -1,3 +1,4 @@
+import { readNoteParts } from '../../../features/notes/noteParts'
 import { useMaterialLibrary } from '../../../features/resources/useMaterialLibrary'
 import clsx from 'clsx'
 import { Check, ChevronLeft, ChevronRight, ImageIcon, Loader2, Search, Sparkles, StickyNote } from 'lucide-react'
@@ -5,7 +6,7 @@ import { useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import type { Illustration, JournalImage, JournalMaterialKind, JournalPageOrientation, Note, StampInput } from '../../../types'
 import { useI18n } from '../../../i18n/useI18n'
 import { JOURNAL_BACKGROUND_PRESETS } from '../../../features/journal/journalBackgrounds'
-import { JOURNAL_MATERIAL_KINDS, JOURNAL_STICKER_GROUPS, type JournalStickerGroup } from '../../../features/journal/journalMaterials'
+import { JOURNAL_MATERIAL_KINDS, JOURNAL_STICKER_GROUPS, type JournalMaterialDefinition, type JournalStickerGroup } from '../../../features/journal/journalMaterials'
 import { getJournalPageTemplateDefinition } from '../../../features/journal/journalPageTemplates'
 import { Button } from '../../ui/Button'
 import { StampControl } from '../stamps/StampControl'
@@ -28,8 +29,9 @@ function formatFileSize(bytes: number): string {
   return `${bytes} B`
 }
 
-export function JournalNotesDrawer({ notes, loading, query, filter, page, placedIds, onQueryChange, onFilterChange, onPageChange, onPointerPlace }: {
+export function JournalNotesDrawer({ notes, onPickParts, loading, query, filter, page, placedIds, onQueryChange, onFilterChange, onPageChange, onPointerPlace }: {
   notes: Note[]
+  onPickParts: (note: Note) => void
   loading: boolean
   query: string
   filter: JournalNoteFilter
@@ -41,6 +43,8 @@ export function JournalNotesDrawer({ notes, loading, query, filter, page, placed
   onPointerPlace: (payload: DragPayload, event: PointerEvent<HTMLElement>) => void
 }) {
   const { t } = useI18n()
+  const sides = useMemo(() => new Map(notes.map(note => [note.id, note.content?.includes('"reflections"')
+    ? readNoteParts(note).slice(1).map(part => part.text) : []])), [notes])
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return notes.filter((note) => {
@@ -48,9 +52,9 @@ export function JournalNotesDrawer({ notes, loading, query, filter, page, placed
       if (filter === 'tagged' && note.tags.length === 0) return false
       if (filter === 'untagged' && note.tags.length > 0) return false
       if (!needle) return true
-      return [note.title, note.plain_text, note.tags.join(' ')].some((value) => value.toLowerCase().includes(needle))
+      return [note.title, note.plain_text, note.tags.join(' '), ...(sides.get(note.id) || [])].some((value) => value.toLowerCase().includes(needle))
     })
-  }, [filter, notes, query])
+  }, [filter, notes, query, sides])
   const totalPages = Math.max(1, Math.ceil(filtered.length / NOTE_PAGE_SIZE))
   const pageItems = filtered.slice((page - 1) * NOTE_PAGE_SIZE, page * NOTE_PAGE_SIZE)
   return (
@@ -71,16 +75,21 @@ export function JournalNotesDrawer({ notes, loading, query, filter, page, placed
       onPageChange={onPageChange}
     >
       {loading ? <EmptyDrawerMessage>{t('common.loading')}</EmptyDrawerMessage> : pageItems.length === 0 ? <EmptyDrawerMessage>{t('journalCreate.emptyNotes')}</EmptyDrawerMessage> : pageItems.map((note) => (
-        <ResourceRow
-          key={note.id}
-          title={note.title || t('common.untitled')}
-          meta={new Date(note.created_at).toLocaleDateString()}
-          tags={note.tags}
-          placed={placedIds.has(note.id)}
-          payload={{ kind: 'note', id: note.id }}
-          preview={{ kind: 'note', note }}
-          onPointerPlace={onPointerPlace}
-        />
+        <div key={note.id}>
+          <ResourceRow
+            title={note.title || t('common.untitled')}
+            meta={new Date(note.created_at).toLocaleDateString()}
+            tags={note.tags}
+            placed={placedIds.has(note.id)}
+            payload={{ kind: 'note', id: note.id }}
+            preview={{ kind: 'note', note }}
+            onPointerPlace={onPointerPlace}
+          />
+          {!!sides.get(note.id)?.length && <button type="button" onClick={() => onPickParts(note)}
+            className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-semibold text-accent hover:bg-accent/10">
+            {t('reflections.chooseCount', { count: sides.get(note.id)!.length + 1 })}<ChevronRight size={14} />
+          </button>}
+        </div>
       ))}
     </DrawerSection>
   )
@@ -172,17 +181,20 @@ export function JournalImagesDrawer({ illustrations, journalImages, placedJourna
   )
 }
 
-export function JournalMaterialsDrawer({ kind, group, page, onKindChange, onGroupChange, onPageChange, onPointerPlace }: {
+export function JournalMaterialsDrawer({ kind, group, page, onKindChange, onGroupChange, onPageChange, onPointerPlace, onChoose, selectedId }: {
   kind: 'all' | JournalMaterialKind
   group: 'all' | JournalStickerGroup
   page: number
-  onKindChange: (kind: 'all' | JournalMaterialKind) => void
+  onKindChange?: (kind: 'all' | JournalMaterialKind) => void
   onGroupChange: (group: 'all' | JournalStickerGroup) => void
   onPageChange: (page: number) => void
-  onPointerPlace: (payload: DragPayload, event: PointerEvent<HTMLElement>) => void
+  selectedId?: string
+  onChoose?: (material: JournalMaterialDefinition) => void
+  onPointerPlace?: (payload: DragPayload, event: PointerEvent<HTMLElement>) => void
 }) {
   const { t } = useI18n()
-  const { materials } = useMaterialLibrary()
+  const { materials, error } = useMaterialLibrary()
+  if (error) return <p role="alert" className="text-sm text-red-500">{error}</p>
   const filtered = materials.filter((material) => {
     if (material.archived) return false
     if (kind !== 'all' && material.kind !== kind) return false
@@ -193,7 +205,7 @@ export function JournalMaterialsDrawer({ kind, group, page, onKindChange, onGrou
   const pageItems = filtered.slice((page - 1) * MATERIAL_PAGE_SIZE, page * MATERIAL_PAGE_SIZE)
   return (
     <div className="min-w-0 overflow-x-hidden">
-      <div className="mb-2 flex flex-wrap gap-1.5">
+      {onKindChange && <div className="mb-2 flex flex-wrap gap-1.5">
         {JOURNAL_MATERIAL_KINDS.map((item) => (
           <button
             key={item.id}
@@ -204,30 +216,41 @@ export function JournalMaterialsDrawer({ kind, group, page, onKindChange, onGrou
             {t(item.labelKey)}
           </button>
         ))}
-      </div>
+      </div>}
       {kind === 'sticker' && (
         <div className="mb-3 flex flex-wrap gap-1">
           {JOURNAL_STICKER_GROUPS.map((item) => (
             <button
               key={item.id}
               type="button"
+              aria-pressed={group === item.id}
               onClick={() => onGroupChange(item.id)}
-              className={clsx('rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors', group === item.id ? 'border-accent/70 bg-accent-soft/70 text-accent' : 'border-border-color/70 bg-bg-primary text-text-muted hover:border-border-hover hover:text-text-secondary')}
+              className={clsx('rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors', group === item.id ? 'border-accent/70 bg-accent/10 text-accent' : 'border-border-color/70 bg-bg-primary text-text-muted hover:border-border-hover hover:text-text-secondary')}
             >
               {t(item.labelKey)}
             </button>
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-1.5">
-        {pageItems.map((material) => (
+      {/* Reserve all 15 slots even when a category or the last page has fewer stickers. */}
+      <div key={onChoose ? group + ':' + page : 'library'} className={onChoose
+        ? 'grid max-h-[50vh] grid-cols-3 grid-rows-[repeat(5,6.25rem)] gap-2 overflow-y-auto sm:grid-cols-5 sm:grid-rows-[repeat(3,6.25rem)]'
+        : 'grid grid-cols-[repeat(auto-fill,minmax(80px,1fr))] gap-1.5'}>
+        {pageItems.map((material) => onChoose ? (
+          <button type="button" key={material.id} aria-pressed={selectedId === material.id}
+            onClick={() => onChoose(material)} title={material.displayName || t(material.nameKey)}
+            className="min-w-0 rounded-xl border border-border-color p-1.5 text-center transition-colors hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent/10">
+            <span className="mx-auto block h-16 w-16 max-w-full"><JournalMaterialTile material={material} fill /></span>
+            <span className="mt-1 block truncate text-xs text-text-primary">{material.displayName || t(material.nameKey)}</span>
+          </button>
+        ) : (
           <div
             key={material.id}
             role="button"
             tabIndex={0}
             draggable
             onDragStart={(event) => setDragPayload(event.dataTransfer, { kind: 'material', id: material.id })}
-            onPointerDown={(event) => onPointerPlace({ kind: 'material', id: material.id }, event)}
+            onPointerDown={(event) => onPointerPlace?.({ kind: 'material', id: material.id }, event)}
             className="cursor-grab rounded-xl border border-border-color bg-bg-secondary p-1.5 text-left transition-colors hover:border-border-hover active:cursor-grabbing"
           >
             <JournalMaterialTile material={material} compact />
@@ -381,11 +404,12 @@ function ResourceRow({ title, meta, tags, placed, payload, preview, leading, onP
 }
 
 function Pagination({ page, totalPages, onPageChange }: { page: number; totalPages: number; onPageChange: (page: number) => void }) {
+  const { t } = useI18n()
   return (
     <div className="mt-3 flex items-center justify-between">
-      <button type="button" className={pagerButtonClass} onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1}><ChevronLeft size={15} /></button>
+      <button type="button" aria-label={t("common.previous")} className={pagerButtonClass} onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1}><ChevronLeft size={15} /></button>
       <span className="text-xs font-semibold text-text-muted">{page} / {totalPages}</span>
-      <button type="button" className={pagerButtonClass} onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={page >= totalPages}><ChevronRight size={15} /></button>
+      <button type="button" aria-label={t("common.next")} className={pagerButtonClass} onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={page >= totalPages}><ChevronRight size={15} /></button>
     </div>
   )
 }

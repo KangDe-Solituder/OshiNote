@@ -4,6 +4,7 @@ import { noteDeleteStatements, noteImageStatements } from './noteSave'
 import type {
   Note,
   NoteLibraryItem,
+  NoteListItem,
   NoteRow,
   CreateNoteInput,
   UpdateNoteInput,
@@ -13,14 +14,20 @@ import type {
   OshiArchiveNoteCounts,
 } from '../../types'
 
-interface NoteLibraryRow extends NoteRow {
+// List views never need rich text (which can contain embedded images).
+const LIST_COLUMNS = 'n.id, n.oshi_id, n.title, substr(n.plain_text, 1, 240) AS plain_text, n.favorite, n.tags, n.created_at'
+type NoteListRow = Pick<NoteRow, keyof NoteListItem>
+
+interface NoteLibraryRow extends NoteListRow {
   oshi_name: string | null
   oshi_avatar: string | null
   oshi_color: string | null
   archive_name: string | null
 }
 
-function deserializeNote(row: NoteRow): Note {
+function deserializeNote(row: NoteRow): Note
+function deserializeNote(row: NoteListRow): NoteListItem
+function deserializeNote(row: NoteListRow): NoteListItem {
   return {
     ...row,
     tags: JSON.parse(row.tags || '[]'),
@@ -39,12 +46,22 @@ export async function fetchNotesByArchive(archiveId: string, page = 1, pageSize 
     [archiveId, pageSize, offset]
   )
   return {
-    notes: rows.map(deserializeNote),
+    notes: rows.map(row => deserializeNote(row)),
     total: countResult[0]?.count || 0,
   }
 }
 
-export async function fetchNotesByOshi(oshiId: string, params: SearchParams): Promise<{ notes: Note[]; total: number }> {
+export async function fetchNotesByOshi(oshiId: string, params: SearchParams) {
+  const { rows, total } = await selectOshiNotes<NoteRow>(oshiId, params, 'n.*')
+  return { notes: rows.map(row => deserializeNote(row)), total }
+}
+
+export async function fetchNoteListByOshi(oshiId: string, params: SearchParams) {
+  const { rows, total } = await selectOshiNotes<NoteListRow>(oshiId, params, LIST_COLUMNS)
+  return { notes: rows.map(row => deserializeNote(row)), total }
+}
+
+async function selectOshiNotes<Row>(oshiId: string, params: SearchParams, columns: 'n.*' | typeof LIST_COLUMNS) {
   const db = await getDb()
   const conditions: string[] = ['n.oshi_id = ?']
   const bindings: unknown[] = [oshiId]
@@ -79,43 +96,26 @@ export async function fetchNotesByOshi(oshiId: string, params: SearchParams): Pr
 
   const where = conditions.join(' AND ')
   const offset = (params.page - 1) * params.pageSize
-  const countResult = await db.select<{ count: number }[]>(
-    `SELECT COUNT(*) as count FROM notes n WHERE ${where}`,
-    bindings
-  )
-  const rows = await db.select<NoteRow[]>(
-    `SELECT n.* FROM notes n WHERE ${where} ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?`,
-    [...bindings, params.pageSize, offset]
-  )
-
-  return {
-    notes: rows.map(deserializeNote),
-    total: countResult[0]?.count || 0,
-  }
+  const [countResult, rows] = await Promise.all([
+    db.select<{ count: number }[]>(`SELECT COUNT(*) as count FROM notes n WHERE ${where}`, bindings),
+    db.select<Row[]>(
+      `SELECT ${columns} FROM notes n WHERE ${where} ORDER BY n.created_at DESC, n.id DESC LIMIT ? OFFSET ?`,
+      [...bindings, params.pageSize, offset]
+    ),
+  ])
+  return { rows, total: countResult[0]?.count || 0 }
 }
 
 export async function getOshiArchiveNoteCounts(oshiId: string): Promise<OshiArchiveNoteCounts> {
   const db = await getDb()
-  const totals = await db.select<{ all_count: number; unfiled_count: number | null }[]>(
-    `SELECT
-       COUNT(*) as all_count,
-       SUM(CASE WHEN archive_id IS NULL THEN 1 ELSE 0 END) as unfiled_count
-     FROM notes
-     WHERE oshi_id = ?`,
+  const rows = await db.select<{ archive_id: string | null; count: number }[]>(
+    'SELECT archive_id, COUNT(*) as count FROM notes WHERE oshi_id = ? GROUP BY archive_id',
     [oshiId]
   )
-  const archiveRows = await db.select<{ archive_id: string; count: number }[]>(
-    `SELECT archive_id, COUNT(*) as count
-     FROM notes
-     WHERE oshi_id = ? AND archive_id IS NOT NULL
-     GROUP BY archive_id`,
-    [oshiId]
-  )
-
   return {
-    all: totals[0]?.all_count || 0,
-    unfiled: totals[0]?.unfiled_count || 0,
-    byArchiveId: Object.fromEntries(archiveRows.map((row) => [row.archive_id, row.count])),
+    all: rows.reduce((total, row) => total + row.count, 0),
+    unfiled: rows.find(row => row.archive_id === null)?.count ?? 0,
+    byArchiveId: Object.fromEntries(rows.flatMap(row => row.archive_id === null ? [] : [[row.archive_id, row.count]])),
   }
 }
 
@@ -237,7 +237,7 @@ export async function fetchAllNotes(params: GlobalNoteSearchParams): Promise<{ n
   )
   const rows = await db.select<NoteLibraryRow[]>(
     `SELECT
-       n.*,
+       ${LIST_COLUMNS},
        o.name as oshi_name,
        o.avatar as oshi_avatar,
        o.color as oshi_color,
@@ -285,7 +285,7 @@ export async function fetchFavoriteNotes(): Promise<Note[]> {
   const rows = await db.select<NoteRow[]>(
     'SELECT * FROM notes WHERE favorite = 1 ORDER BY updated_at DESC LIMIT 10'
   )
-  return rows.map(deserializeNote)
+  return rows.map(row => deserializeNote(row))
 }
 
 export async function fetchRecentNotes(limit = 6): Promise<Note[]> {
@@ -293,7 +293,7 @@ export async function fetchRecentNotes(limit = 6): Promise<Note[]> {
   const rows = await db.select<NoteRow[]>(
     'SELECT * FROM notes ORDER BY created_at DESC LIMIT ?', [limit]
   )
-  return rows.map(deserializeNote)
+  return rows.map(row => deserializeNote(row))
 }
 
 export type OshiNotePreview = Pick<Note, 'id' | 'title' | 'plain_text' | 'updated_at'>
@@ -419,7 +419,7 @@ export async function searchNotes(oshiId: string, params: SearchParams): Promise
   )
 
   return {
-    notes: rows.map(deserializeNote),
+    notes: rows.map(row => deserializeNote(row)),
     total: countResult[0]?.count || 0,
   }
 }
@@ -444,7 +444,7 @@ export async function fetchNotesByTag(tag: string): Promise<Note[]> {
     "SELECT * FROM notes WHERE tags LIKE ? ESCAPE '\\' ORDER BY created_at DESC",
     [buildTagLikePattern(tag)]
   )
-  return rows.map(deserializeNote).filter((note) => note.tags.includes(tag))
+  return rows.map(row => deserializeNote(row)).filter((note) => note.tags.includes(tag))
 }
 
 export async function fetchNotesByTagPaginated(
@@ -458,7 +458,7 @@ export async function fetchNotesByTagPaginated(
     `SELECT * FROM notes WHERE tags LIKE ? ESCAPE '\\' ORDER BY created_at ${order}`,
     [buildTagLikePattern(tag)]
   )
-  const matchingNotes = rows.map(deserializeNote).filter((note) => note.tags.includes(tag))
+  const matchingNotes = rows.map(row => deserializeNote(row)).filter((note) => note.tags.includes(tag))
   return {
     notes: matchingNotes.slice(offset, offset + options.pageSize),
     total: matchingNotes.length,

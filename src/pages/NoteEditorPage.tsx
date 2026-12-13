@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { NoteSequence } from '../components/features/notes/NoteSequence'
+import { newPart, readNoteParts, writeNoteParts, type NotePart } from '../features/notes/noteParts'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { invoke } from '@tauri-apps/api/core'
 import {
@@ -26,7 +28,6 @@ import { useUnsavedNote } from '../hooks/useUnsavedNote'
 import { Modal } from '../components/ui/Modal'
 import { Button } from '../components/ui/Button'
 import { PageLoadingState } from '../components/ui/PageLoadingState'
-import { TipTapEditor } from '../components/editor/TipTapEditor'
 import { PAGE_CONTENT_CLASS, PAGE_HEADER_CLASS, PAGE_READING_FRAME_CLASS } from '../components/layout/pageShell'
 import { useEditorStore } from '../stores/editorStore'
 import { useNoteStore } from '../stores/noteStore'
@@ -44,8 +45,14 @@ import { countTextStats, type TextStats } from '../utils/textStats'
 import { useStampSettingsStore } from '../stores/stampSettingsStore'
 
 export function NoteEditorPage() {
-  const { t } = useI18n()
   const { oshiId, noteId } = useParams<{ oshiId: string; noteId: string }>()
+  // The router can reuse this page between two notes. Reset the draft, editor
+  // histories and pending loads together, even when both have a 'main' part.
+  return <NoteDraft key={`${oshiId || ''}/${noteId || 'new'}`} oshiId={oshiId} noteId={noteId} />
+}
+
+function NoteDraft({ oshiId, noteId }: { oshiId?: string; noteId?: string }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const isNew = !noteId || noteId === 'new'
@@ -72,15 +79,17 @@ export function NoteEditorPage() {
   const [oshis, setOshis] = useState<Oshi[]>([])
   const [createdAt, setCreatedAt] = useState(toDateTimeLocalValue(new Date()))
   const [sourceUrl, setSourceUrl] = useState('')
-  const [editorContent, setEditorContent] = useState<object | undefined>(undefined)
+  const [parts, setParts] = useState<NotePart[]>(() => [newPart('main')])
+  const [savedParts, setSavedParts] = useState<NotePart[]>([])
+  const textStats = useMemo(() => parts.reduce((total, part) => {
+    const { characters, words } = countTextStats(part.text)
+    return { characters: total.characters + characters, words: total.words + words }
+  }, { characters: 0, words: 0 }), [parts])
   const [images, setImages] = useState<string[]>([])
   const [imageError, setImageError] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [stampDraft, setStampDraft] = useState<Stamp | StampInput | null>(null)
   const [stampPlacementDraft, setStampPlacementDraft] = useState<StampInput | null>(null)
-  const [textStats, setTextStats] = useState<TextStats>(() => countTextStats(''))
-
-  const editorRef = useRef<{ json: object; text: string }>({ json: createEmptyDoc(), text: '' })
   const imageInputRef = useRef<HTMLInputElement>(null)
   const { deleteNote, toggleFavorite } = useNoteStore()
   const isDirty = useEditorStore((s) => s.isDirty)
@@ -110,11 +119,7 @@ export function NoteEditorPage() {
 
   useEffect(() => {
     if (isNew) {
-      setTextStats(countTextStats(''))
-      setStampDraft(null)
-      setStampPlacementDraft(null)
       markSaved()
-      setLoading(false)
       return
     }
     if (!noteId) return
@@ -122,7 +127,9 @@ export function NoteEditorPage() {
     Promise.all([fetchNoteById(noteId), fetchNoteImages(noteId), fetchStampForTarget('note', noteId)]).then(([n, savedImages, savedStamp]) => {
       if (!active) return
       if (n) {
-        const parsedContent = parseNoteContent(n.content)
+        const loaded = readNoteParts(n)
+        setParts(loaded)
+        setSavedParts(loaded)
         setNote(n)
         setTitle(n.title)
         setTags(n.tags)
@@ -131,9 +138,6 @@ export function NoteEditorPage() {
         setArchiveId(n.archive_id || '')
         setCreatedAt(toDateTimeLocalValue(n.created_at))
         setSourceUrl(n.source_url || '')
-        setEditorContent(parsedContent)
-        editorRef.current = { json: parsedContent, text: n.plain_text }
-        setTextStats(countTextStats(n.plain_text || ''))
         setImages(savedImages.map((image) => image.data_url))
         setStampDraft(savedStamp)
         setStampPlacementDraft(null)
@@ -150,15 +154,17 @@ export function NoteEditorPage() {
     setSaving(true)
     setSaveError('')
     const savedRevision = useEditorStore.getState().revision
-    const { json, text } = editorRef.current
     const input = { id: isNew ? newId.current : note!.id, oshi_id: selectedOshiId || null,
-      archive_id: archiveId || null, title: title || t('noteEditor.untitled'), content: JSON.stringify(json),
-      plain_text: text, source_url: sourceUrl.trim(), tags, created_at: fromDateTimeLocalValue(createdAt),
+      archive_id: archiveId || null, title: title || t('noteEditor.untitled'), ...writeNoteParts(parts),
+      source_url: sourceUrl.trim(), tags, created_at: fromDateTimeLocalValue(createdAt),
       favorite, images, stamp: stampDraft }
     try {
       await saveNoteAtomically(input)
       const unchanged = savedRevision === useEditorStore.getState().revision
-      if (unchanged) markSaved()
+      if (unchanged) {
+        markSaved()
+        setSavedParts([...parts])
+      }
       if (isNew && unchanged) {
         protection.allow()
         navigate(selectedOshiId ? `/oshis/${selectedOshiId}/notes/${input.id}` : `/notes/${input.id}`, { replace: true, state: location.state })
@@ -302,7 +308,7 @@ export function NoteEditorPage() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [oshiId, title, tags, note, isNew, selectedOshiId, archiveId, createdAt, sourceUrl, images, stampDraft, favorite])
+  }, [oshiId, title, tags, note, isNew, selectedOshiId, archiveId, createdAt, sourceUrl, images, stampDraft, favorite, parts])
 
   if (loading) {
     return <PageLoadingState label={t('common.loading')} layout="editor" className="h-full bg-bg-primary" />
@@ -367,64 +373,50 @@ export function NoteEditorPage() {
       </header>
 
       <div className="note-workspace relative flex min-h-0 flex-1 overflow-hidden">
-        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} transition-[padding] duration-[var(--ui-motion-duration)] ease-out`}>
-          <div className={PAGE_READING_FRAME_CLASS}>
-            {images.length > 0 && (
-              <section className="mb-7 overflow-hidden rounded-2xl border border-border-color bg-bg-secondary/25">
-                <div className="relative aspect-[16/6] min-h-52 overflow-hidden bg-bg-tertiary">
-                  <img src={images[0]} alt={t('noteEditor.attachments')} className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-xl border border-white/30 bg-black/45 px-3 py-2 text-sm text-white backdrop-blur transition-colors hover:bg-black/60"
-                  >
-                    <ImagePlus size={16} />
-                    {t('noteEditor.addImage')}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            <section className="relative overflow-hidden rounded-2xl border border-border-color bg-bg-primary/70 shadow-sm shadow-black/5">
-              <div className="relative h-[calc(100vh-2.5rem-82px-2*var(--page-block-gap))] min-h-[420px]">
-                <TipTapEditor
-                  key={isNew ? 'new' : note?.id}
-                  content={editorContent}
-                  afterToolbar={(
-                    <div className="border-b border-border-color bg-bg-secondary/10 px-4 py-3">
-                      <MetaSummary
-                        createdAt={createdAt}
-                        oshiName={selectedOshi?.name || t('notes.unassignedOshi')}
-                        archiveName={selectedArchive?.name || t('common.unfiled')}
-                        sourceUrl={sourceUrl}
-                        hasSourceUrl={Boolean(openedUrl)}
-                        textStats={textStats}
-                      />
-                    </div>
-                  )}
-                  onUpdate={(json, text) => {
-                    editorRef.current = { json, text }
-                    setTextStats(countTextStats(text))
-                  }}
+        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} transition-[padding] duration-[var(--ui-panel-duration)] ease-[var(--ui-panel-ease)]`}>
+          <div className={`${PAGE_READING_FRAME_CLASS} flex h-full min-h-0 flex-col`}>
+            <NoteSequence parts={parts} setParts={setParts} saved={savedParts}
+              summary={<MetaSummary
+                createdAt={createdAt}
+                oshiName={selectedOshi?.name || t('notes.unassignedOshi')}
+                archiveName={selectedArchive?.name || t('common.unfiled')}
+                sourceUrl={sourceUrl}
+                hasSourceUrl={Boolean(openedUrl)}
+                textStats={textStats}
+              />}
+              cover={images.length > 0 && (
+                <section className="mb-7 overflow-hidden rounded-2xl border border-border-color bg-bg-secondary/25">
+                  <div className="relative aspect-[16/6] min-h-52 overflow-hidden bg-bg-tertiary">
+                    <img src={images[0]} alt={t('noteEditor.attachments')} className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-xl border border-white/30 bg-black/45 px-3 py-2 text-sm text-white backdrop-blur transition-colors hover:bg-black/60"
+                    >
+                      <ImagePlus size={16} />
+                      {t('noteEditor.addImage')}
+                    </button>
+                  </div>
+                </section>
+              )}
+            >
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <StampOverlay stamp={stampDraft} />
+                <StampPlacementLayer
+                  active={Boolean(stampPlacementDraft)}
+                  stamp={stampPlacementDraft}
+                  soundEnabled={stampSoundEnabled}
+                  onPlace={handleStampPlace}
+                  onComplete={() => setStampPlacementDraft(null)}
+                  onCancel={() => setStampPlacementDraft(null)}
                 />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 top-[112px] overflow-hidden">
-                  <StampOverlay stamp={stampDraft} />
-                  <StampPlacementLayer
-                    active={Boolean(stampPlacementDraft)}
-                    stamp={stampPlacementDraft}
-                    soundEnabled={stampSoundEnabled}
-                    onPlace={handleStampPlace}
-                    onComplete={() => setStampPlacementDraft(null)}
-                    onCancel={() => setStampPlacementDraft(null)}
-                  />
-                </div>
               </div>
-            </section>
+            </NoteSequence>
           </div>
         </main>
 
         <aside
-          className={`note-details relative min-h-0 shrink-0 border-l border-border-color bg-bg-secondary/20 transition-[width] duration-[var(--ui-motion-duration)] ease-out ${
+          className={`note-details relative min-h-0 shrink-0 border-l border-border-color bg-bg-secondary/20 transition-[width] duration-[var(--ui-panel-duration)] ease-[var(--ui-panel-ease)] ${
             detailsOpen ? 'w-[360px]' : 'w-0'
           }`}
         >
@@ -816,20 +808,6 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(file)
   })
-}
-
-function createEmptyDoc(): object {
-  return { type: 'doc', content: [{ type: 'paragraph' }] }
-}
-
-function parseNoteContent(content: string): object {
-  try {
-    const parsed = JSON.parse(content)
-    if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) return parsed
-  } catch {
-    // Old drafts may have invalid content; keep a blank editor instead.
-  }
-  return createEmptyDoc()
 }
 
 function toDateTimeLocalValue(value: string | Date): string {

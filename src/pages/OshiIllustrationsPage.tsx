@@ -57,7 +57,7 @@ import { PageLoadingState } from '../components/ui/PageLoadingState'
 import { MasonryLayout } from '../components/ui/MasonryLayout'
 import { OVERLAY_Z_INDEX } from '../components/ui/overlay'
 import { useI18n } from '../i18n/useI18n'
-import { MOTION_EASING, useMotionTiming, usePageTransition, useUiMotionSeconds } from '../components/features/themes/uiMotion'
+import { MOTION_EASING, useMotionTiming, usePageTransition } from '../components/features/themes/uiMotion'
 import { fetchStampForTarget, persistStampForTarget } from '../features/stamps/stampService'
 import { StampControl } from '../components/features/stamps/StampControl'
 import { StampOverlay } from '../components/features/stamps/StampOverlay'
@@ -317,7 +317,7 @@ function IllustrationMasonry({
   const { t } = useI18n()
   return (
     <MasonryLayout className="mb-8">
-      {illustrations.map((illustration) => (
+      {illustrations.map((illustration, index) => (
         <article
           key={illustration.id}
           className={clsx(
@@ -331,6 +331,7 @@ function IllustrationMasonry({
               style={{ aspectRatio: illustration.width && illustration.height ? `${illustration.width} / ${illustration.height}` : '4 / 3' }}
             >
               <MediaImage
+                eager={index < 4}
                 path={illustration.thumbnail_path || illustration.original_path}
                 fallbackPath={illustration.original_path}
                 alt={illustration.title || illustration.original_filename}
@@ -396,7 +397,7 @@ function IllustrationGrid({
   const { t } = useI18n()
   return (
     <div className="adaptive-image-grid pb-8">
-      {illustrations.map((illustration) => (
+      {illustrations.map((illustration, index) => (
         <article
           key={illustration.id}
           className={clsx(
@@ -407,6 +408,7 @@ function IllustrationGrid({
           <button type="button" onClick={() => onSelect(illustration.id)} className="block w-full text-left">
             <div className="relative aspect-[4/3] bg-bg-tertiary">
               <MediaImage
+                eager={index < 4}
                 path={illustration.thumbnail_path || illustration.original_path}
                 fallbackPath={illustration.original_path}
                 alt={illustration.title || illustration.original_filename}
@@ -461,7 +463,7 @@ function IllustrationList({
   const { t } = useI18n()
   return (
     <div className="space-y-1 pb-8">
-      {illustrations.map((illustration) => (
+      {illustrations.map((illustration, index) => (
         <div
           key={illustration.id}
           className={clsx(
@@ -471,6 +473,7 @@ function IllustrationList({
         >
           <button type="button" onClick={() => onSelect(illustration.id)} className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-bg-tertiary">
             <MediaImage
+              eager={index < 4}
               path={illustration.thumbnail_path || illustration.original_path}
               fallbackPath={illustration.original_path}
               alt={illustration.title || illustration.original_filename}
@@ -735,7 +738,7 @@ export function IllustrationDetailDrawer({
   const drawer = useRef<HTMLElement>(null)
   const present = useIsPresent()
   usePreviewDismiss(drawer, onClose)
-  const motionSeconds = useUiMotionSeconds()
+  const motionSeconds = useMotionTiming().viewEnter
   const [editing, setEditing] = useState(false)
   const [selectedOshiId, setSelectedOshiId] = useState(illustration.oshi_id || '')
   const [title, setTitle] = useState(illustration.title)

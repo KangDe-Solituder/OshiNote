@@ -16,15 +16,19 @@ interface ArchiveState {
   setActiveArchive: (id: string | null) => void
 }
 
+let requestSequence = 0
+
 export const useArchiveStore = create<ArchiveState>((set, get) => ({
   archives: [],
   activeArchiveId: null,
   loading: false,
 
   fetchByOshi: async (oshiId: string) => {
+    const request = ++requestSequence
     set({ loading: true })
     try {
       const archives = await archiveService.fetchArchivesByOshi(oshiId)
+      if (request !== requestSequence) return
       const activeId = get().activeArchiveId
       const firstId = archives.length > 0 ? archives[0].id : null
       set({
@@ -33,7 +37,7 @@ export const useArchiveStore = create<ArchiveState>((set, get) => ({
         loading: false,
       })
     } catch {
-      set({ loading: false })
+      if (request === requestSequence) set({ archives: [], loading: false })
     }
   },
 

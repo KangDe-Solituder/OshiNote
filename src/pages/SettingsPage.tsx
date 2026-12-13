@@ -19,7 +19,7 @@ import { useSidebarStore } from '../stores/sidebarStore'
 import { useStampSettingsStore } from '../stores/stampSettingsStore'
 import { downloadStampFont, STAMP_FONT_DEFINITIONS, type StampFontDefinition, type StampFontId } from '../features/stamps/stampFonts'
 import { useStampFontStore } from '../stores/stampFontStore'
-import { useUiMotionSeconds } from '../components/features/themes/uiMotion'
+import { MOTION_EASING, useMotionTiming } from '../components/features/themes/uiMotion'
 
 const DataSettings = lazy(() => import('./ExportPage').then(module => ({ default: module.ExportPage })))
 const tabs = [
@@ -54,6 +54,7 @@ export function SettingsPage() {
     backgroundFilters, setFilter,
     fontSize, setFontSize,
     uiMotionDuration, setUiMotionDuration,
+    reflectionLayout, setReflectionLayout,
     textTone, setTextTone,
     simpleMode, setSimpleMode,
   } = useThemeStore()
@@ -134,7 +135,7 @@ export function SettingsPage() {
     }
   }
 
-  const seconds = useUiMotionSeconds()
+  const seconds = useMotionTiming().viewEnter
   const [params, setParams] = useSearchParams()
   const [lastTab] = useState(() => localStorage.getItem('oshinote.settingsTab'))
   const requested = params.get('tab') ?? lastTab
@@ -155,7 +156,7 @@ export function SettingsPage() {
               setParams({ tab: id }, { replace: true })
             }}>
             <Icon size={17} />{t(label)}
-            {activeTab === id && <motion.span layoutId="settings-indicator" className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent" transition={{ duration: seconds }} />}
+            {activeTab === id && <motion.span layoutId="settings-indicator" className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-accent" transition={{ duration: seconds, ease: MOTION_EASING.page }} />}
           </button>
         ))}
       </nav>
@@ -311,6 +312,18 @@ export function SettingsPage() {
             <div role="group" aria-label={t('settings.contentWidth')} className="width-options">
               <button type="button" aria-pressed={wideLayout} onClick={() => setWideLayout(true)}>{t('settings.wide')}</button>
               <button type="button" aria-pressed={!wideLayout} onClick={() => setWideLayout(false)}>{t('settings.centered')}</button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color py-4">
+            <div>
+              <p className="text-sm font-medium">{t('reflections.layout')}</p>
+              <UiHint className="text-xs text-text-secondary">{t('reflections.layoutHint')}</UiHint>
+            </div>
+            <div role="group" aria-label={t('reflections.layout')} className="width-options">
+              {(['cards', 'lines'] as const).map(mode => <button type="button" key={mode}
+                aria-pressed={reflectionLayout === mode} onClick={() => setReflectionLayout(mode)}>
+                {t(`reflections.${mode}`)}
+              </button>)}
             </div>
           </div>
           <div className="settings-pair">

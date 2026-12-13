@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ArrowLeft, ArrowRight, BookOpen, Copy, Layers3, Minus, Square, X } from 'lucide-react'
@@ -13,7 +13,7 @@ export function TopBar() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
-  const { oshiId = '' } = useParams<{ oshiId: string }>()
+  const oshiId = useMatch('/oshis/:oshiId/*')?.params.oshiId
   const oshis = useOshiStore((state) => state.oshis)
   const currentOshi = oshis.find((oshi) => oshi.id === oshiId)
   const title = getTitle(location.pathname, t, currentOshi?.name)

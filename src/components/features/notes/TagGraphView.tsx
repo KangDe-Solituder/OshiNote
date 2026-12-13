@@ -18,7 +18,7 @@ interface GraphEdge {
 }
 
 interface TagGraphViewProps {
-  notes: Note[]
+  notes: Pick<Note, 'tags'>[]
 }
 
 const MIN_RADIUS = 14

@@ -1,7 +1,8 @@
+import { TicketWeekDialog } from './TicketWeekDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
-import { BookOpen, CalendarDays, Clock, FileText, Loader2, Video } from 'lucide-react'
+import { BookOpen, CalendarDays, Clock, FileText, Loader2, Ticket, Video } from 'lucide-react'
 import type { CalendarNote, Oshi, OshiSchedule, OshiScheduleOverride } from '../../../types'
 import {
   addDays,
@@ -12,7 +13,7 @@ import {
 } from '../../../features/schedule/scheduleModel'
 import { fetchCalendarNotes, fetchOverrides, fetchSchedules } from '../../../features/schedule/scheduleService'
 import { fetchArchivesByOshi } from '../../../features/oshis/archiveService'
-import { buildWeeklyRecap, stashWeeklyHandoff } from '../../../features/journal/weeklyRecap'
+import { buildWeeklyRecap } from '../../../features/journal/weeklyRecap'
 import type { Archive } from '../../../types'
 import { useI18n } from '../../../i18n/useI18n'
 import { useAutoHideScroll } from '../../ui/useAutoHideScroll'
@@ -30,14 +31,14 @@ export function ThisWeekCard({ oshi, refreshToken }: { oshi: Oshi; refreshToken?
   const [archives, setArchives] = useState<Archive[]>([])
   const [overrides, setOverrides] = useState<OshiScheduleOverride[]>([])
   const [notes, setNotes] = useState<CalendarNote[]>([])
+  const [ticketsOpen, setTicketsOpen] = useState(false)
   const [buildingRecap, setBuildingRecap] = useState(false)
 
   async function handleBuildRecap() {
     setBuildingRecap(true)
     try {
-      await buildWeeklyRecap(oshi.id, weekRange.startKey, weekRange.endKey)
-        .then((result) => stashWeeklyHandoff(result.handoff))
-      navigate(`/journal/create?oshiId=${encodeURIComponent(oshi.id)}`)
+      const { handoff } = await buildWeeklyRecap(oshi.id, weekRange.startKey, weekRange.endKey)
+      navigate(`/journal/create?oshiId=${encodeURIComponent(oshi.id)}`, { state: { handoff } })
     } finally {
       setBuildingRecap(false)
     }
@@ -90,16 +91,20 @@ export function ThisWeekCard({ oshi, refreshToken }: { oshi: Oshi; refreshToken?
 
   return (
     <section data-scroll-activity className="flex h-full flex-col rounded-2xl border border-border-color bg-bg-card p-5 shadow-e1">
-      <div className="mb-3 flex shrink-0 items-center gap-2">
+      {ticketsOpen && <TicketWeekDialog oshiId={oshi.id} startKey={weekRange.startKey} close={() => setTicketsOpen(false)} />}
+      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft/30 text-accent">
           <CalendarDays size={16} />
         </span>
         <h2 className="font-semibold text-text-primary">{t('calendar.thisWeek')}</h2>
+        <button type="button" title={t('ticket.board')} onClick={() => setTicketsOpen(true)} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/10">
+          <Ticket size={14} />{t('ticket.name')}
+        </button>
         <button
           type="button"
           onClick={() => void handleBuildRecap()}
           disabled={buildingRecap}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-secondary hover:text-accent disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-secondary hover:text-accent disabled:opacity-50"
         >
           {buildingRecap ? <Loader2 size={13} className="animate-spin" /> : <BookOpen size={13} />}
           {t('journal.buildRecap')}

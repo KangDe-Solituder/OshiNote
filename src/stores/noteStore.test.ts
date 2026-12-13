@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 const mocks=vi.hoisted(()=>({fetch:vi.fn()}))
-vi.mock('../features/notes/noteService',()=>({fetchNotesByOshi:mocks.fetch}))
+vi.mock('../features/notes/noteService',()=>({fetchNoteListByOshi:mocks.fetch}))
 import {useNoteStore} from './noteStore'
 it('ignores an older Oshi response after a newer search succeeds',async()=>{
  let old!: (value: unknown)=>void

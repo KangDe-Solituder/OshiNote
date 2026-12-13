@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRoutePending } from '../layout/routeReveal'
 
 type PageLoadingLayout = 'cards' | 'detail' | 'editor' | 'rows'
 
@@ -16,6 +17,7 @@ export function PageLoadingState({
   delay = 140,
 }: PageLoadingStateProps) {
   const [visible, setVisible] = useState(delay === 0)
+  useRoutePending(true)
 
   useEffect(() => {
     if (delay === 0) return

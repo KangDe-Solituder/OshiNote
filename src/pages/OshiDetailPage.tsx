@@ -1,10 +1,10 @@
 import { useNotePagination } from '../features/notes/useNotePagination'
 import { NotePagination } from '../components/features/notes/NotePagination'
 import { NotePreview, NoteTags } from '../components/features/notes/NotePreview'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion'
-import { BookOpen, Check, GitGraph, GripVertical, LayoutGrid, List, Loader2, Palette, Pencil, Plus, Search, StickyNote, Trash2, X } from 'lucide-react'
+import { Check, GitGraph, GripVertical, LayoutGrid, List, Loader2, Pencil, Plus, Search, StickyNote, Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Button } from '../components/ui/Button'
 import { TagGraphView } from '../components/features/notes/TagGraphView'
@@ -15,7 +15,7 @@ import { useNoteStore } from '../stores/noteStore'
 import { useOshiStore } from '../stores/oshiStore'
 import { fetchOshiById } from '../features/oshis/oshiService'
 import { getOshiArchiveNoteCounts } from '../features/notes/noteService'
-import type { Archive, CardStyle, Oshi, OshiArchiveNoteCounts, OshiNoteArchiveFilter } from '../types'
+import type { Archive, OshiArchiveNoteCounts, OshiNoteArchiveFilter } from '../types'
 import { MOTION_EASING, useMotionTiming, usePageTransition } from '../components/features/themes/uiMotion'
 import { useI18n } from '../i18n/useI18n'
 import { ADAPTIVE_NOTE_GRID_CLASS, PAGE_WIDE_FRAME_CLASS } from '../components/layout/pageShell'
@@ -29,12 +29,12 @@ type NoteArchiveFilterValue = typeof ARCHIVE_FILTER_ALL | typeof ARCHIVE_FILTER_
 export function OshiDetailPage() {
   const { t } = useI18n()
   const { oshiId } = useParams<{ oshiId: string }>()
-  const [oshi, setOshi] = useState<Oshi | null>(null)
-  const [loading, setLoading] = useState(true)
+  const knownOshi = useOshiStore(state => state.oshis.some(oshi => oshi.id === oshiId))
+  const [missing, setMissing] = useState(false)
+  const [requested, setRequested] = useState(false)
   const [newArchiveName, setNewArchiveName] = useState('')
   const [showAddArchive, setShowAddArchive] = useState(false)
   const [showManageArchives, setShowManageArchives] = useState(false)
-  const [showCardStyleMenu, setShowCardStyleMenu] = useState(false)
   const [activeArchiveFilter, setActiveArchiveFilter] = useState<NoteArchiveFilterValue>(ARCHIVE_FILTER_ALL)
   const [archiveDeleteTarget, setArchiveDeleteTarget] = useState<ArchiveDeleteTarget | null>(null)
   const [deletingArchive, setDeletingArchive] = useState(false)
@@ -44,28 +44,35 @@ export function OshiDetailPage() {
   const pageTransition = usePageTransition()
   const motionTiming = useMotionTiming()
 
-  const { archives, fetchByOshi: fetchArchivesByOshi, createArchive, updateArchiveList, deleteArchive } = useArchiveStore()
+  const { archives: allArchives, fetchByOshi: fetchArchivesByOshi, createArchive, updateArchiveList, deleteArchive } = useArchiveStore()
   const {
-    notes, totalNotes, viewMode, cardStyle, searchQuery, loading: notesLoading,
-    fetchByOshi: fetchNotesByOshi, setViewMode, setCardStyle, setSearchQuery,
+    notes, totalNotes: resultTotal, viewMode, searchQuery, loading: fetching, error,
+    fetchByOshi: fetchNotesByOshi, setViewMode, setSearchQuery,
   } = useNoteStore()
   const refreshOshis = useOshiStore((s) => s.fetchAll)
 
   useEffect(() => {
     if (!oshiId) return
-    setLoading(true)
+    if (knownOshi) return
+    let active = true
+    fetchOshiById(oshiId)
+      .then(record => { if (active) setMissing(!record) })
+      .catch(() => { /* The note request reports database errors. */ })
+    return () => { active = false }
+  }, [knownOshi, oshiId])
+
+  useEffect(() => {
+    if (!oshiId) return
     setActiveArchiveFilter(ARCHIVE_FILTER_ALL)
     setSubmittedQuery('')
     setArchiveCounts(EMPTY_ARCHIVE_COUNTS)
     setSearchQuery('')
-    fetchOshiById(oshiId).then((o) => { setOshi(o); setLoading(false) })
     fetchArchivesByOshi(oshiId)
   }, [oshiId, fetchArchivesByOshi, setSearchQuery])
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
       if (!toolbarRef.current?.contains(event.target as Node)) {
-        setShowCardStyleMenu(false)
         setShowAddArchive(false)
       }
     }
@@ -81,6 +88,9 @@ export function OshiDetailPage() {
     setPage(1)
     setRefresh(previous => previous + 1)
   }
+  const archives = useMemo(() => allArchives.filter(archive => archive.oshi_id === oshiId), [allArchives, oshiId])
+  const notesLoading = !pageSize || !requested || fetching
+  const totalNotes = requested && !fetching ? resultTotal : 0
   const archiveTabs = buildArchiveTabs(archives, archiveCounts, t)
 
   const refreshArchiveCounts = useCallback(async () => {
@@ -90,6 +100,7 @@ export function OshiDetailPage() {
 
   useEffect(() => {
     if (!oshiId || !pageSize) return
+    setRequested(true)
     void fetchNotesByOshi(oshiId, {
       query: submittedQuery || undefined,
       archiveFilter: getArchiveFilterKind(activeArchiveFilter),
@@ -172,11 +183,7 @@ export function OshiDetailPage() {
     setShowManageArchives(false)
   }
 
-  if (loading) {
-    return <PageLoadingState label={t('common.loading')} layout="detail" className="h-full bg-bg-primary p-[var(--page-block-gap)]" />
-  }
-
-  if (!oshi) {
+  if (missing && !knownOshi) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
@@ -302,53 +309,6 @@ export function OshiDetailPage() {
             ))}
           </div>
 
-        {viewMode === 'card' && (
-          <div className="note-styles relative">
-            <button
-              type="button"
-              onClick={() => {
-                setShowCardStyleMenu(!showCardStyleMenu)
-                setShowAddArchive(false)
-              }}
-              className={clsx(
-                'flex h-10 min-w-28 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border-color bg-bg-secondary px-4 text-sm transition-colors',
-                showCardStyleMenu ? 'text-accent ring-2 ring-accent-soft' : 'text-text-secondary hover:text-text-primary'
-              )}
-              title={t('notes.cardStyle')}
-              aria-label={t('notes.cardStyle')}
-              aria-expanded={showCardStyleMenu}
-            >
-              <Palette size={17} />
-              <span>{t(`notes.style.${cardStyle}`)}</span>
-            </button>
-
-            {showCardStyleMenu && (
-              <div className="absolute right-0 top-12 z-50 w-48 rounded-xl border border-border-color bg-bg-primary p-2 shadow-xl">
-                <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">{t('notes.cardStyle')}</p>
-                {CARD_STYLES.map((style) => (
-                  <button
-                    key={style.id}
-                    type="button"
-                    onClick={() => {
-                      setCardStyle(style.id)
-                      setShowCardStyleMenu(false)
-                    }}
-                    className={clsx(
-                      'flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors',
-                      cardStyle === style.id
-                        ? 'bg-accent/15 text-text-primary'
-                        : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
-                    )}
-                  >
-                    <style.icon size={15} />
-                    {t(`notes.style.${style.id}`)}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         <Link to={`/oshis/${oshiId}/notes/new`}>
           <Button size="sm" className="overview-new-note h-10 shrink-0 px-4">
             <Plus size={16} />
@@ -375,7 +335,14 @@ export function OshiDetailPage() {
                   <PageLoadingState label={t('common.loading')} layout="rows" delay={100} />
                 )}
 
-                {!notesLoading && notes.length === 0 && (
+                {!notesLoading && error && (
+                  <div role="alert" className="flex items-center justify-center gap-3 py-12">
+                    {t('errorBoundary.title')}
+                    <button type="button" onClick={reloadNotes} className="text-accent">{t('common.retry')}</button>
+                  </div>
+                )}
+
+                {!notesLoading && !error && notes.length === 0 && (
                   <div className="text-center py-20">
                     <StickyNote size={48} className="mx-auto mb-4 text-accent-soft" />
                     <h3 className="text-lg font-semibold text-text-primary mb-2">{t('notes.empty.title')}</h3>
@@ -397,12 +364,12 @@ export function OshiDetailPage() {
 
                 {!notesLoading && notes.length > 0 && viewMode !== 'graph' && (
                   <div className={viewMode === 'card' ? ADAPTIVE_NOTE_GRID_CLASS : 'note-rows'}>
-                    {notes.map((note, index) => (
+                    {notes.map((note) => (
                       <Link
                         key={note.id}
                         to={`/oshis/${oshiId}/notes/${note.id}`}
                         className={viewMode === 'card'
-                          ? getNoteCardClass(cardStyle, index)
+                          ? 'relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border border-border-color bg-bg-card p-4 shadow-sm backdrop-blur-sm transition-shadow hover:shadow-e2 hover:border-border-hover'
                           : 'flex items-center gap-4 px-4 py-2.5 rounded-lg hover:bg-bg-secondary transition-colors'}
                       >
                         {viewMode === 'list' ? (
@@ -415,19 +382,10 @@ export function OshiDetailPage() {
                           </>
                         ) : (
                           <>
-                            {cardStyle === 'sticky' && (
-                              <span className="absolute left-1/2 top-0 h-5 w-20 -translate-x-1/2 -translate-y-1/2 rotate-[-4deg] rounded-sm bg-accent-soft/70 shadow-sm" />
-                            )}
-                            {cardStyle === 'bookshelf' && (
-                              <span className="absolute inset-y-0 left-0 w-3 rounded-l-lg bg-accent/70" />
-                            )}
-                            {cardStyle === 'postcard' && (
-                              <span className="absolute right-4 top-4 h-9 w-9 rounded-md border border-dashed border-accent/45 bg-bg-primary/60" />
-                            )}
-                            <div className={clsx('flex min-h-0 flex-1 items-start', cardStyle === 'bookshelf' && 'pl-2', cardStyle === 'postcard' && 'pr-12')}>
+                            <div className="flex min-h-0 flex-1 items-start">
                               <NotePreview note={note} />
                             </div>
-                            <div className={clsx('flex items-center gap-2', cardStyle === 'bookshelf' && 'pl-2')}>
+                            <div className="flex items-center gap-2">
                               <NoteTags tags={note.tags} />
                               <span className="shrink-0 whitespace-nowrap text-xs text-text-muted ml-auto">
                                 {new Date(note.created_at).toLocaleDateString()}
@@ -443,7 +401,7 @@ export function OshiDetailPage() {
             </AnimatePresence>
           </div>
           {viewMode !== 'graph' && (
-            <div className="relative">
+            <div className={clsx('relative', notesLoading && 'invisible')}>
               <p className="absolute left-0 top-1/2 -translate-y-1/2 text-xs tabular-nums text-text-secondary">
                 {t('notes.archive.currentCount', { count: totalNotes, plural: totalNotes === 1 ? '' : 's' })}
               </p>
@@ -758,33 +716,3 @@ function getArchiveFilterKind(filter: NoteArchiveFilterValue): OshiNoteArchiveFi
   if (getArchiveIdFromFilter(filter)) return 'archive'
   return 'all'
 }
-
-function getNoteCardClass(cardStyle: CardStyle, index: number): string {
-  return clsx(
-    'relative flex min-w-0 flex-col justify-between overflow-hidden p-4 border backdrop-blur-sm transition-shadow hover:shadow-e2 hover:border-border-hover',
-    cardStyle !== 'basic' && 'note-paper',
-    cardStyle === 'basic' && 'rounded-xl border-border-color bg-bg-card shadow-sm',
-    cardStyle === 'sticky' && [
-      'rounded-xl border-yellow-200/70 bg-[#fff7c7]/80 shadow-md',
-      index % 2 === 0 ? 'rotate-[-0.8deg]' : 'rotate-[0.7deg]',
-    ],
-    cardStyle === 'bookshelf' && [
-      'rounded-lg border-border-color shadow-sm',
-      "before:absolute before:inset-x-4 before:bottom-3 before:h-px before:bg-border-color/70 before:content-['']",
-      index % 3 === 0 && 'bg-[#eef6ff]/85',
-      index % 3 === 1 && 'bg-[#f3f0ff]/85',
-      index % 3 === 2 && 'bg-[#fff1f5]/85',
-    ],
-    cardStyle === 'postcard' && [
-      'rounded-md border-2 border-dashed border-accent/35 bg-[#fffdf8]/90 shadow-sm',
-      "after:absolute after:bottom-3 after:right-4 after:h-px after:w-20 after:bg-border-color/70 after:content-['']",
-    ]
-  )
-}
-
-const CARD_STYLES: { id: CardStyle; icon: typeof Palette }[] = [
-  { id: 'basic', icon: LayoutGrid },
-  { id: 'sticky', icon: StickyNote },
-  { id: 'bookshelf', icon: BookOpen },
-  { id: 'postcard', icon: Palette },
-]

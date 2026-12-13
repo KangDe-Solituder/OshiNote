@@ -21,7 +21,13 @@ export function NotesPage() {
   const [oshis, setOshis] = useState<Oshi[]>([])
   const [archives, setArchives] = useState<Archive[]>([])
   const [tags, setTags] = useState<{ tag: string; count: number }[]>([])
+  const [input, setInput] = useState('')
   const [query, setQuery] = useState('')
+  useEffect(() => {
+    if (!input) { setQuery(''); return }
+    const timer = window.setTimeout(() => setQuery(input), 180)
+    return () => window.clearTimeout(timer)
+  }, [input])
   const [oshiId, setOshiId] = useState('')
   const [archiveId, setArchiveId] = useState('')
   const [tag, setTag] = useState('')
@@ -48,7 +54,6 @@ export function NotesPage() {
   useEffect(() => {
     if (!pageSize) return
     let active = true
-    const timer = setTimeout(() => {
     fetchAllNotes({
       query,
       oshiId: oshiId || undefined,
@@ -71,8 +76,7 @@ export function NotesPage() {
         setTotal(0)
       })
       .finally(() => { if (active) setLoading(false) })
-    }, 180)
-    return () => { active = false; clearTimeout(timer) }
+    return () => { active = false }
   }, [archiveId, favorite, oshiId, ownership, page, pageSize, query, sort, tag])
 
   const visibleArchives = useMemo(
@@ -105,9 +109,9 @@ export function NotesPage() {
               <div className="relative flex-1">
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                 <input
-                  value={query}
+                  value={input}
                   aria-label={t('notes.search')}
-                  onChange={e => setQuery(e.target.value)}
+                  onChange={e => setInput(e.target.value)}
                   placeholder={t('notes.search')}
                   className="w-full rounded-xl border border-border-color bg-bg-secondary py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
                 />

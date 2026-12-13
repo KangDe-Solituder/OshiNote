@@ -191,7 +191,7 @@ export function ScheduleManager({ open, oshi, schedules, initialEditId, onClose,
           initial={timing.micro > 0 ? { opacity: 0, x: tab === 'schedules' ? -10 : 10 } : false}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: tab === 'schedules' ? 8 : -8 }}
-          transition={{ duration: timing.micro + 0.08, ease: 'easeOut' }}
+          transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
         >
           {tab === 'schedules' ? (
             <ScheduleTab
@@ -250,6 +250,7 @@ function ScheduleTab({
   onCancelEdit: () => void
   t: ReturnType<typeof useI18n>['t']
 }) {
+  const timing = useMotionTiming()
   const saveDisabled = !draft.title.trim() || (draft.kind === 'once' && !draft.date)
   const archiveName = (id: string) => archives.find((archive) => archive.id === id)?.name || ''
 
@@ -260,7 +261,7 @@ function ScheduleTab({
         key={schedule.id}
         layout
         exit={{ opacity: 0, height: 0 }}
-        transition={{ duration: 0.16, ease: 'easeOut' }}
+        transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
         className={clsx(
           'group flex items-center gap-2.5 rounded-lg px-2 py-2.5 transition-colors',
           skipped && 'opacity-45',

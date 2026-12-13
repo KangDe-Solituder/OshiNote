@@ -237,7 +237,7 @@ export function OshiCalendar({ oshi, onOshiUpdated }: { oshi: Oshi; onOshiUpdate
             initial={timing.micro > 0 ? { opacity: 0, y: 6 } : false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: timing.micro + 0.06, ease: 'easeOut' }}
+            transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
             className="space-y-1"
           >
             {weeks.map((week) => (
@@ -414,7 +414,7 @@ function DayDetail({
       initial={timing.micro > 0 ? { opacity: 0, height: 0 } : false}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: timing.micro + 0.07, ease: 'easeOut' }}
+      transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
       className="overflow-hidden"
     >
       <div className="mt-3 rounded-xl bg-bg-secondary/35 px-3.5 py-3">
@@ -438,7 +438,7 @@ function DayDetail({
                 key={`${entry.schedule.id}-${entry.date}`}
                 layout
                 exit={timing.micro > 0 ? { opacity: 0, height: 0 } : undefined}
-                transition={{ duration: timing.micro + 0.08, ease: 'easeOut' }}
+                transition={{ duration: timing.viewEnter, ease: 'easeOut' }}
                 className="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-bg-secondary/50"
               >
                 <Video size={14} className="shrink-0 text-accent" />

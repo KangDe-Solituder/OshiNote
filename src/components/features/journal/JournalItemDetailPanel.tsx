@@ -1,3 +1,9 @@
+import { readTicket, ticketSticker, ticketInks, type TicketStyle } from '../../../features/journal/tickets'
+import { useState } from 'react'
+import { TicketDecal } from './JournalTicket'
+import { JournalMaterialsDrawer } from './JournalResourceDrawers'
+import { Modal } from '../../ui/Modal'
+import type { JournalStickerGroup } from '../../../features/journal/journalMaterials'
 import { JournalNumberField as NumberField } from './JournalNumberField'
 import { getDraftSizeLimits, isAspectLocked, isItemLocked, resizeDraftItem } from '../../../features/journal/journalEditing'
 import { JournalLayerControls } from './JournalLayerControls'
@@ -39,6 +45,7 @@ export interface JournalItemDetailPanelProps {
 export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illustration, orientation, onUpdateItem, onRemoveItem, onFitHeight, onClose, onFinalizeRegion }: JournalItemDetailPanelProps) {
   const { t } = useI18n()
   const region = readRegion(item.stylePayload)
+  const ticket = readTicket(item.stylePayload)
   if (region) return <aside data-journal-detail-panel="true" data-region-controls="true" className="absolute left-3 top-16 z-[85] max-h-[70%] w-64 overflow-y-auto rounded-2xl border border-border-color bg-bg-card/95 p-4 shadow-2xl backdrop-blur">
     <div className="mb-3 flex items-center justify-between text-sm font-bold text-text-primary"><span>{t(`journalRegions.${region.kind}`)}</span><button onClick={onClose} title={t('common.cancel')}><X size={16} /></button></div>
     <fieldset disabled={isItemLocked(item)} className="grid gap-3 disabled:opacity-40">
@@ -59,11 +66,12 @@ export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illus
         <ToggleField label={t('journalEdit.lock')} checked={isItemLocked(item)} onChange={locked => updateStylePayload(item, { locked }, onUpdateItem)} />
         <fieldset disabled={isItemLocked(item)} className="grid gap-4 disabled:opacity-50">
         <JournalLayerControls layer={layer} onChange={onChangeLayer} />
-        {!region && (item.itemType === 'note' || getJournalMaterialDefinition(item.materialId)?.kind === 'paper') && <Button size="sm" onClick={onFitHeight}>{t('journalEdit.fitHeight')}</Button>}
+        {!ticket && (item.itemType === 'note' || getJournalMaterialDefinition(item.materialId)?.kind === 'paper') && <Button size="sm" onClick={onFitHeight}>{t('journalEdit.fitHeight')}</Button>}
+        {ticket && <TicketFields ticket={ticket} update={change => updateStylePayload(item, change, onUpdateItem)} />}
         <LayoutNumberControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />
         {item.itemType === 'note' && <NoteDetailControls item={item} note={note} onUpdateItem={onUpdateItem} />}
         {(item.itemType === 'illustration' || item.itemType === 'image') && <ImageDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
-        {item.itemType === 'material' && <MaterialDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
+        {!ticket && item.itemType === 'material' && <MaterialDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
         <Button variant="ghost" size="sm" className="w-full text-red-500" onClick={() => onRemoveItem(item.draftId)}>
           <Trash2 size={15} />
           {t('journalInspector.removeFromPage')}
@@ -72,6 +80,61 @@ export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illus
       </div>
     </aside>
   )
+}
+
+function TicketFields({ ticket, update }: { ticket: NonNullable<ReturnType<typeof readTicket>>; update: (change: Record<string, unknown>) => void }) {
+  const { t } = useI18n()
+  const { title, body, style } = ticket
+  const [picking, setPicking] = useState(false)
+  const [group, setGroup] = useState<'all' | JournalStickerGroup>('all')
+  const [page, setPage] = useState(1)
+  const change = (patch: Partial<TicketStyle>) => update({ ticket: { version: 1, ...style, ...patch } })
+  return <>
+    <div className="flex justify-between">{ticketInks.map(({ stub, accent }, tone) =>
+      <button type="button" key={tone} aria-label={t('ticket.tone') + (tone + 1)} aria-pressed={style.tone === tone} onClick={() => change({ tone })}
+        className="h-8 w-9 rounded-md border-r-8 aria-pressed:ring-2 aria-pressed:ring-accent" style={{ background: stub, borderColor: accent }} />)}</div>
+    <div className="flex items-center gap-2">
+      <Button type="button" size="sm" variant="secondary" className="min-h-11 flex-1" onClick={() => setPicking(true)}>
+        {style.sticker !== 'none' && <TicketDecal style={style} size={29} />}
+        {t('ticket.chooseSticker')}
+      </Button>
+      <button type="button" aria-label={t('ticket.noSticker')} title={t('ticket.noSticker')}
+        className="grid h-9 w-9 place-items-center rounded-lg text-text-muted hover:bg-bg-secondary"
+        disabled={style.sticker === 'none'} onClick={() => change({ sticker: 'none', stickerAsset: undefined, stickerBackground: undefined })}>
+        <X size={17} />
+      </button>
+    </div>
+    {style.sticker !== 'none' && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-text-muted">
+      <span className="mr-auto">{t('ticket.stickerBackground')}</span>
+      <button type="button" aria-pressed={!style.stickerBackground} onClick={() => change({ stickerBackground: undefined })}
+        className="rounded-lg px-2 py-1.5 hover:bg-bg-secondary aria-pressed:bg-accent/10 aria-pressed:text-accent">{t('ticket.transparent')}</button>
+      <button type="button" title={t('ticket.white')} aria-label={t('ticket.white')} aria-pressed={style.stickerBackground === '#ffffff'}
+        onClick={() => change({ stickerBackground: '#ffffff' })} className="h-6 w-6 rounded-full border border-border-color bg-white aria-pressed:ring-2 aria-pressed:ring-accent" />
+      <label title={t('ticket.stickerBackground')} className="block h-6 w-6 overflow-hidden rounded-full ring-1 ring-border-color focus-within:ring-2 focus-within:ring-accent"
+        style={{ background: style.stickerBackground && style.stickerBackground !== '#ffffff' ? style.stickerBackground : 'conic-gradient(#ff9fb2,#fbd89b,#90dbbc,#8cb8f4,#d59cff,#ff9fb2)' }}>
+        <input type="color" aria-label={t('ticket.stickerBackground')} className="h-full w-full cursor-pointer opacity-0"
+          value={style.stickerBackground || '#ffffff'} onChange={event => change({ stickerBackground: event.target.value })} />
+      </label>
+    </div>}
+    {picking && <Modal open title={t('ticket.chooseSticker')} onClose={() => setPicking(false)} contentClassName="max-w-xl">
+      <JournalMaterialsDrawer kind="sticker" group={group} page={page} selectedId={style.stickerAsset?.id}
+        onGroupChange={next => { setGroup(next); setPage(1) }} onPageChange={setPage}
+        onChoose={material => {
+          const asset = ticketSticker(material)
+          if (!asset) return
+          change({ sticker: asset.icon || 'image', stickerAsset: asset })
+          setPicking(false)
+        }} />
+    </Modal>}
+    <p className="text-xs text-text-muted">{t('ticket.drop')}</p>
+    {style.image && <Button variant="secondary" size="sm" onClick={() => change({ image: '' })}>{t('ticket.clear')}</Button>}
+    <TextField label={t('journalCreate.detail.paperTitle')} value={title} onChange={titleText => update({ noteCard: { titleText, bodyText: body } })} />
+    <TextAreaField label={t('journalCreate.detail.paperBody')} rows={4} value={body} onChange={bodyText => update({ noteCard: { titleText: title, bodyText } })} />
+    <RangeField label={t('journalCreate.detail.fontSize')} value={style.scale} min={.6} max={1.6} step={.05} onChange={scale => change({ scale })} />
+    <TextField label={t('ticket.date')} value={style.date} onChange={date => change({ date })} />
+    <TextField label={t('ticket.platform')} value={style.platform} onChange={platform => change({ platform })} />
+    <TextField label={t('ticket.serial')} value={style.serial} onChange={serial => change({ serial })} />
+  </>
 }
 
 function NoteDetailControls({ item, note, onUpdateItem }: { item: JournalDraftItem; note?: Note; onUpdateItem: JournalItemDetailPanelProps['onUpdateItem'] }) {
@@ -188,6 +251,7 @@ function updateStylePayload(item: JournalDraftItem, change: Record<string, unkno
 }
 
 function getDetailTitle(item: JournalDraftItem, note: Note | undefined, illustration: Illustration | undefined, t: ReturnType<typeof useI18n>['t']) {
+  if (readTicket(item.stylePayload)) return t('ticket.name')
   if (item.itemType === 'note') return note?.title || t('journalEditor.addNote')
   if (item.itemType === 'illustration') return illustration?.title || illustration?.original_filename || t('journalEditor.addIllustration')
   const material = getJournalMaterialDefinition(item.materialId)

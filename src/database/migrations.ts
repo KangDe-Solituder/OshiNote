@@ -9,6 +9,11 @@ export const MIGRATIONS = [
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
   )`,
 
+  `CREATE TABLE IF NOT EXISTS songbooks (
+    id TEXT PRIMARY KEY REFERENCES oshis(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL
+  )`,
+
   `CREATE TABLE IF NOT EXISTS archives (
     id         TEXT PRIMARY KEY,
     oshi_id    TEXT NOT NULL,

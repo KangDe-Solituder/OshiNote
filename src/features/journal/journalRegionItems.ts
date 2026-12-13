@@ -31,7 +31,7 @@ export function paperEntry(item: JournalDraftItem): RegionEntry | null {
   const style = parseStylePayload(item.stylePayload), paper = readRegionPaper(item)
   if (!paper && !(item.itemType === 'material' && getJournalMaterialDefinition(item.materialId)?.kind === 'paper' && !readRegion(item.stylePayload))) return null
   const text = isRecord(style.noteCard) ? style.noteCard : {}
-  return { ...(paper?.entry || { id: item.draftId, kind: 'note' as const, date: '' }), id: paper?.entry.id || item.draftId, title: typeof text.titleText === 'string' ? text.titleText : paper?.entry.title || '', text: typeof text.bodyText === 'string' ? text.bodyText : paper?.entry.text || '' }
+  return { ...(paper?.entry || { id: item.draftId, kind: 'note' as const, date: typeof style.reflectionDate === 'string' ? style.reflectionDate : '' }), id: paper?.entry.id || item.draftId, title: typeof text.titleText === 'string' ? text.titleText : paper?.entry.title || '', text: typeof text.bodyText === 'string' ? text.bodyText : paper?.entry.text || '' }
 }
 const uid = () => crypto.randomUUID()
 function createPaper(regionId: string, entry?: RegionEntry): JournalDraftItem {

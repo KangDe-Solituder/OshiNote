@@ -1,3 +1,4 @@
+import { newPart, readNoteParts, writeNoteParts } from '../../../features/notes/noteParts'
 import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
 import { ArrowUp, Edit3, ExternalLink, Heart, Minus, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react'
@@ -72,7 +73,7 @@ export function JournalInspector({
   const [editingItemId, setEditingItemId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [title, setTitle] = useState('')
-  const editorRef = useRef<{ json: object; text: string }>({ json: createEmptyDoc(), text: '' })
+  const editorRef = useRef<{ json: object; text: string }>(newPart('main'))
 
   if (!selectedItem) {
     if (variant === 'popover') return null
@@ -511,7 +512,7 @@ export function JournalInspector({
   if (!note) return null
   const noteId = note.id
   const noteTitle = note.title
-  const noteContent = note.content
+  const [main, ...reflections] = readNoteParts(note)
   const notePlainText = note.plain_text
   const noteFavorite = note.favorite
 
@@ -521,8 +522,7 @@ export function JournalInspector({
       const { json, text } = editorRef.current
       await onUpdateNote(noteId, {
         title: title || t('common.untitled'),
-        content: JSON.stringify(json),
-        plain_text: text,
+        ...writeNoteParts([{ id: 'main', json, text }, ...reflections]),
       })
       setEditingItemId(null)
     } finally {
@@ -533,7 +533,7 @@ export function JournalInspector({
   function handleStartEditing() {
     setTitle(noteTitle)
     editorRef.current = {
-      json: parseNoteContent(noteContent),
+      json: main.json,
       text: notePlainText,
     }
     setEditingItemId(activeItem.id)
@@ -611,7 +611,7 @@ export function JournalInspector({
             <div className="h-72 overflow-hidden">
               <TipTapEditor
                 key={noteId}
-                content={parseNoteContent(noteContent)}
+                content={main.json}
                 onUpdate={(json, textValue) => {
                   editorRef.current = { json, text: textValue }
                 }}
@@ -727,20 +727,6 @@ export function JournalInspector({
       </Button>
     </aside>
   )
-}
-
-function createEmptyDoc(): object {
-  return { type: 'doc', content: [{ type: 'paragraph' }] }
-}
-
-function parseNoteContent(content: string): object {
-  try {
-    const parsed = JSON.parse(content)
-    if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) return parsed
-  } catch {
-    // Keep the inline editor usable even if an older note has invalid rich text JSON.
-  }
-  return createEmptyDoc()
 }
 
 function asString(value: unknown): string {

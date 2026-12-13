@@ -15,7 +15,7 @@ import { fetchAllOshis } from '../features/oshis/oshiService'
 import { useJournalStore } from '../stores/journalStore'
 import type { JournalBook, JournalCoverDecoration, JournalCoverStyle, JournalPage, Oshi } from '../types'
 import { JournalPageView } from '../components/features/journal/JournalPageView'
-import { usePageTransition, useUiMotionSeconds } from '../components/features/themes/uiMotion'
+import { usePageTransition, useMotionTiming } from '../components/features/themes/uiMotion'
 import { useI18n } from '../i18n/useI18n'
 
 interface JournalBookItem {
@@ -41,7 +41,7 @@ const BOOK_COVER_DECORATIONS: JournalCoverDecoration[] = ['none', 'flower', 'moo
 export function JournalHomePage() {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const motionSeconds = useUiMotionSeconds()
+  const motionSeconds = useMotionTiming().viewEnter
   const pageTransition = usePageTransition()
   const openPostcard = useJournalStore((state) => state.openPostcard)
   const closeBook = useJournalStore((state) => state.closeBook)

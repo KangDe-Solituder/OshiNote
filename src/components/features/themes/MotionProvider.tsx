@@ -1,17 +1,21 @@
-import { useEffect, type ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { MotionConfig } from 'framer-motion'
-import { useUiMotionSeconds } from './uiMotion'
+import { MOTION_EASING, useMotionTiming } from './uiMotion'
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const seconds = useUiMotionSeconds()
+  const timing = useMotionTiming()
 
-  useEffect(() => {
-    document.documentElement.style.setProperty('--ui-motion-duration', `${seconds}s`)
-    document.documentElement.dataset.uiMotion = seconds === 0 ? 'off' : 'on'
-  }, [seconds])
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--ui-motion-duration', `${timing.micro}s`)
+    root.style.setProperty('--ui-panel-duration', `${timing.panel}s`)
+    root.style.setProperty('--ui-view-duration', `${timing.viewEnter}s`)
+    root.style.setProperty('--ui-panel-ease', `cubic-bezier(${MOTION_EASING.panel.join(',')})`)
+    root.dataset.uiMotion = timing.micro === 0 ? 'off' : 'on'
+  }, [timing])
 
   return (
-    <MotionConfig reducedMotion="user" transition={{ duration: seconds, ease: [0.16, 1, 0.3, 1] }}>
+    <MotionConfig reducedMotion="user" transition={{ duration: timing.micro, ease: MOTION_EASING.enter }}>
       {children}
     </MotionConfig>
   )

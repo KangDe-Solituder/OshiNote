@@ -40,5 +40,9 @@ export function validateResourceGraph(records: Iterable<SyncRecord>) {
       Object.values(value).forEach(visit)
     }
     visit(safeJsonParse(raw, {}, isRecord))
+    if (row.table === 'journal_items' && typeof row.value.style_payload === 'string') {
+      const style = safeJsonParse<Record<string, unknown>>(row.value.style_payload, {}, isRecord)
+      if (isRecord(style.ticket)) visit(style.ticket.stickerAsset)
+    }
   }
 }

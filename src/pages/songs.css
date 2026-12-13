@@ -1,0 +1,35 @@
+.song-library {
+  columns: 19rem;
+  column-gap: 1rem;
+}
+
+.song-shows {
+  columns: 32rem;
+  column-gap: 1rem;
+}
+
+.song-fields {
+  display: grid;
+  gap: 1rem;
+  font-size: .875rem;
+  color: var(--color-text-primary);
+}
+
+.song-fields input:not([type="checkbox"]), .song-fields textarea {
+  display: block;
+  background: var(--color-bg-secondary);
+  border-radius: .6rem;
+  border: 1px solid var(--color-shell-border);
+  padding: .5em .7em;
+  margin-top: .3em;
+  width: 100%;
+  min-width: 0;
+}
+
+.song-fields :is(input,textarea):focus {
+  outline: 1px solid var(--color-accent);
+}
+
+.song-fields button:disabled {
+  opacity: .45;
+}

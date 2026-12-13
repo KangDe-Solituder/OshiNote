@@ -203,6 +203,14 @@ export function JournalDraftCanvas({
   const boardCloseTimer = useRef<number | null>(null)
   const rootRectRef = useRef<DOMRect | null>(null)
   const [boardOpen, setBoardOpen] = useState(false)
+  const previousStaged = useRef(stagedItems.length)
+
+  // The picker closes away from the top edge. Reveal the new chips so the user
+  // can immediately see where the excerpts went and start dragging them.
+  useEffect(() => {
+    if (stagedItems.length > previousStaged.current) setBoardOpen(true)
+    previousStaged.current = stagedItems.length
+  }, [stagedItems.length])
 
   useEffect(() => {
     function updateRootRect() {
@@ -263,6 +271,7 @@ export function JournalDraftCanvas({
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
       if (boardCloseTimer.current !== null) window.clearTimeout(boardCloseTimer.current)
+      boardCloseTimer.current = null
     }
   }, [boardOpen])
 
