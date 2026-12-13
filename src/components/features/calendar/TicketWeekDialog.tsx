@@ -1,3 +1,4 @@
+import { weekLabel } from '../../../features/journal/ticketReport'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Ticket } from 'lucide-react'
@@ -28,7 +29,8 @@ export function TicketWeekDialog({ oshiId, startKey, close }: { oshiId: string; 
   const preview = createTicket(selected[0] || { title: t('ticket.name'), date: start })
   const label = start.slice(5).replace('-', '/') + ' – ' + end.slice(5).replace('-', '/')
   function build() {
-    const handoff = prepareBoard(oshiId, label + ' ' + t('ticket.board'), label,
+    const weekly = selected.length >= 2 && selected.length <= 7
+    const handoff = prepareBoard(oshiId, weekly ? '今週の推し活' : label + ' ' + t('ticket.board'), weekly ? weekLabel(start, end) : label,
       selected.length ? selected : [{ title: t('ticket.name'), date: start, platform: '', body: '' }])
     navigate('/journal/create?oshiId=' + encodeURIComponent(oshiId), { state: { handoff } })
   }

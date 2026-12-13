@@ -1,3 +1,4 @@
+import { readBlock } from '../../../features/journal/ticketReport'
 import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import clsx from 'clsx'
 import type { JournalItemWithNote, JournalPageOrientation } from '../../../types'
@@ -102,7 +103,7 @@ export function JournalSticker({ item, selected, zoom, orientation = 'portrait',
         'focus:outline-none focus:ring-2 focus:ring-accent-soft',
         isTape
           ? 'overflow-visible rounded-md border-0 shadow-none transition-[filter]'
-          : isMaterial
+          : isMaterial && !readBlock(item.style_payload)
             ? 'overflow-visible rounded-lg border-0 shadow-sm transition-[filter,box-shadow]'
           : sharedDraftItem
             ? 'overflow-visible rounded-lg border-0 shadow-none transition-[filter,box-shadow]'

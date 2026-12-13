@@ -1,9 +1,11 @@
+import { applyJournalPageTemplate } from './journalPageTemplates'
+import { patchStylePayload } from './journalItemStyles'
 import { getDb } from '../../database'
 import type { CalendarNote, OshiSchedule, OshiScheduleOverride } from '../../types'
 import { fetchOverrides, fetchSchedules } from '../schedule/scheduleService'
 import { expandOccurrences, resolveOccurrence, toLocalDateKey } from '../schedule/scheduleModel'
 import { fetchArchivesByOshi } from '../oshis/archiveService'
-import { arrangeTickets, type TicketContent } from './tickets'
+import { arrangeTickets, patchTicket, readTicket, type TicketContent } from './tickets'
 import type { WeeklyRecapHandoff } from './weeklyRecap'
 
 type TicketNote = CalendarNote & { plain_text: string }
@@ -37,5 +39,18 @@ export async function loadWeek(oshiId: string, start: string, end: string) {
 }
 
 export function prepareBoard(oshiId: string, title: string, dateLabel: string, entries: TicketContent[]): WeeklyRecapHandoff {
+  if (entries.length >= 2 && entries.length <= 7 && !entries.some(entry => entry.setlist)) {
+    const report = applyJournalPageTemplate('weekly-tickets-' + entries.length, [])
+    let index = 0
+    const items = report.items.map(item => {
+      if (!readTicket(item.stylePayload)) return item
+      const { title, body, date, platform } = entries[index++]
+      const pass = patchTicket(item, { date, platform })
+      return { ...pass, stylePayload: patchStylePayload(pass.stylePayload, {
+        noteCard: { titleText: title, bodyText: body },
+      }) }
+    })
+    return { tickets: true, oshiId, title, dateLabel, background: 'ticket-grid', orientation: 'landscape', items }
+  }
   return { tickets: true, oshiId, title, dateLabel, background: 'grid', orientation: 'landscape', items: arrangeTickets(entries) }
 }

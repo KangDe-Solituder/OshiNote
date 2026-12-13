@@ -1,3 +1,4 @@
+import { readBlock } from './ticketReport'
 import { readTicket } from './tickets'
 import { readRegionPaper } from './journalRegionItems'
 import type { Illustration, JournalDraftItem, JournalItemWithNote } from '../../types'
@@ -26,6 +27,7 @@ export function getDefaultIllustrationItemSize(
 }
 
 export function getDraftItemConstraints(item: JournalDraftItem): { minWidth?: number; minHeight?: number } | undefined {
+  if (readBlock(item.stylePayload)) return { minWidth: 140, minHeight: 48 }
   if (readTicket(item.stylePayload)) return { minWidth: 260, minHeight: 120 }
   if (readRegionPaper(item)) return { minWidth: 80, minHeight: 24 }
   if (readRegion(item.stylePayload)) return { minWidth: 260, minHeight: 220 }
@@ -39,6 +41,7 @@ export function getDraftItemConstraints(item: JournalDraftItem): { minWidth?: nu
 }
 
 export function getJournalItemConstraints(item: JournalItemWithNote): { minWidth?: number; minHeight?: number } | undefined {
+  if (readBlock(item.style_payload)) return { minWidth: 140, minHeight: 48 }
   if (readTicket(item.style_payload)) return { minWidth: 260, minHeight: 120 }
   if (readRegion(item.style_payload)) return { minWidth: 260, minHeight: 220 }
   const materialKind = getJournalMaterialDefinition(item.material_id)?.kind

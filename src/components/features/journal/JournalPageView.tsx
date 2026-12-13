@@ -1,3 +1,5 @@
+import { readBlock } from '../../../features/journal/ticketReport'
+import { readTicket, ticketInks } from '../../../features/journal/tickets'
 import { journalItemToDraftItem } from '../../../features/journal/journalDraftAdapters'
 import { updateRegionItems, removeRegionAware } from '../../../features/journal/journalRegionItems'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -685,7 +687,8 @@ function PagePreviewCard({
   onSelect: () => void
   t: Translate
 }) {
-  const canvasSize = getJournalCanvasSize(items, page.orientation || 'portrait')
+  const visibleItems = items.filter(item => !item.staged)
+  const canvasSize = getJournalCanvasSize(visibleItems, page.orientation || 'portrait')
   const pageAspect = page.orientation === 'landscape' ? '1.4 / 1' : '1 / 1.4'
   return (
     <button
@@ -696,7 +699,7 @@ function PagePreviewCard({
       }`}
     >
       <div className="relative overflow-hidden rounded-xl border border-border-color" style={{ aspectRatio: pageAspect, ...getPageBackground(page.background || 'paper') }}>
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <PagePreviewItem
             key={item.id}
             item={item}
@@ -825,6 +828,20 @@ function PagePreviewItem({
       </span>
     )
   }
+
+  const pass = readTicket(item.style_payload)
+  if (pass) {
+    const tone = ticketInks[pass.style.tone]
+    return <span className="absolute rounded-sm shadow-sm" style={{ ...positionStyle, background: `linear-gradient(90deg,${tone.paper} 81%,${tone.stub} 81%)` }}>
+      <span className="absolute inset-y-[12%] left-[7%] right-[26%] opacity-40" style={{ background: `repeating-linear-gradient(${tone.ink} 0 8%,transparent 8% 23%)` }} />
+    </span>
+  }
+  const block = readBlock(item.style_payload)
+  if (block) return <span className="absolute grid place-items-center" style={{ ...positionStyle, containerType: 'size' }}>
+    <span className="max-w-full truncate font-bold text-[#a55d79]" style={{ fontSize: 'min(12cqw,65cqh)' }}>
+      {block.kind === 'heading' ? block.title ?? block.autoTitle ?? '今週の推し活' : '♡'}
+    </span>
+  </span>
 
   return (
     <span

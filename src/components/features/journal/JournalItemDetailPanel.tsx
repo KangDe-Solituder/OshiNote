@@ -1,3 +1,4 @@
+import { defaultClosing, defaultThanks, readBlock } from '../../../features/journal/ticketReport'
 import { readTicket, ticketSticker, ticketInks, type TicketStyle } from '../../../features/journal/tickets'
 import { useState } from 'react'
 import { TicketDecal } from './JournalTicket'
@@ -46,6 +47,8 @@ export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illus
   const { t } = useI18n()
   const region = readRegion(item.stylePayload)
   const ticket = readTicket(item.stylePayload)
+  const block = readBlock(item.stylePayload)
+  const patchBlock = (change: Partial<NonNullable<typeof block>>) => updateStylePayload(item, { weeklyBlock: { ...block, ...change } }, onUpdateItem)
   if (region) return <aside data-journal-detail-panel="true" data-region-controls="true" className="absolute left-3 top-16 z-[85] max-h-[70%] w-64 overflow-y-auto rounded-2xl border border-border-color bg-bg-card/95 p-4 shadow-2xl backdrop-blur">
     <div className="mb-3 flex items-center justify-between text-sm font-bold text-text-primary"><span>{t(`journalRegions.${region.kind}`)}</span><button onClick={onClose} title={t('common.cancel')}><X size={16} /></button></div>
     <fieldset disabled={isItemLocked(item)} className="grid gap-3 disabled:opacity-40">
@@ -58,7 +61,7 @@ export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illus
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t('journalCreate.detailPanel')}</p>
-          <h2 className="mt-1 text-base font-bold text-text-primary">{getDetailTitle(item, note, illustration, t)}</h2>
+          <h2 className="mt-1 text-base font-bold text-text-primary">{block ? t(`report.${block.kind}`) : getDetailTitle(item, note, illustration, t)}</h2>
         </div>
         <button type="button" className="rounded-lg p-2 text-text-muted hover:bg-bg-secondary hover:text-text-primary" onClick={onClose} title={t('common.cancel')}><X size={16} /></button>
       </div>
@@ -66,12 +69,24 @@ export function JournalItemDetailPanel({ layer, onChangeLayer, item, note, illus
         <ToggleField label={t('journalEdit.lock')} checked={isItemLocked(item)} onChange={locked => updateStylePayload(item, { locked }, onUpdateItem)} />
         <fieldset disabled={isItemLocked(item)} className="grid gap-4 disabled:opacity-50">
         <JournalLayerControls layer={layer} onChange={onChangeLayer} />
-        {!ticket && (item.itemType === 'note' || getJournalMaterialDefinition(item.materialId)?.kind === 'paper') && <Button size="sm" onClick={onFitHeight}>{t('journalEdit.fitHeight')}</Button>}
+        {!ticket && !block && (item.itemType === 'note' || getJournalMaterialDefinition(item.materialId)?.kind === 'paper') && <Button size="sm" onClick={onFitHeight}>{t('journalEdit.fitHeight')}</Button>}
+        {block?.kind === 'heading' && <>
+          <TextField label={t('journalEditor.setup.pageTitle')} value={block.title ?? (block.autoTitle || '今週の推し活')} onChange={title => patchBlock({ title })} />
+          <TextField label={t('journalEditor.setup.dateLabel')} value={block.date ?? block.autoDate ?? ''} onChange={date => patchBlock({ date })} />
+          <TextField list="journal-oshi-names" label={t('journalEditor.setup.oshi')} value={block.name ?? block.autoName ?? ''} onChange={name => patchBlock({ name })} />
+          <Button size="sm" onClick={() => patchBlock({ title: undefined, date: undefined, name: undefined })}>{t('report.sync')}</Button>
+        </>}
+        {block?.kind === 'message' && <>
+          <TextAreaField label={t('report.thanks')} value={block.thanks ?? defaultThanks} rows={2} onChange={thanks => patchBlock({ thanks })} />
+          <TextAreaField label={t('report.closing')} value={block.closing ?? defaultClosing} rows={3} onChange={closing => patchBlock({ closing })} />
+          <p className="text-xs leading-relaxed text-text-muted">{t('report.photo')}</p>
+          {block.photo && <Button size="sm" onClick={() => patchBlock({ photo: '' })}>{t('report.clear')}</Button>}
+        </>}
         {ticket && <TicketFields ticket={ticket} update={change => updateStylePayload(item, change, onUpdateItem)} />}
         <LayoutNumberControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />
         {item.itemType === 'note' && <NoteDetailControls item={item} note={note} onUpdateItem={onUpdateItem} />}
         {(item.itemType === 'illustration' || item.itemType === 'image') && <ImageDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
-        {!ticket && item.itemType === 'material' && <MaterialDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
+        {!ticket && !block && item.itemType === 'material' && <MaterialDetailControls item={item} orientation={orientation} onUpdateItem={onUpdateItem} />}
         <Button variant="ghost" size="sm" className="w-full text-red-500" onClick={() => onRemoveItem(item.draftId)}>
           <Trash2 size={15} />
           {t('journalInspector.removeFromPage')}
@@ -258,8 +273,8 @@ function getDetailTitle(item: JournalDraftItem, note: Note | undefined, illustra
   return material ? (material.displayName || t(material.nameKey)) : t('journalEditor.addMaterials')
 }
 
-function TextField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="grid gap-1.5 text-xs font-semibold text-text-muted">{label}<input value={value} onChange={(event) => onChange(event.target.value)} className={detailInputClass} /></label>
+function TextField({ label, value, onChange, list }: { list?: string; label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="grid gap-1.5 text-xs font-semibold text-text-muted">{label}<input list={list} value={value} onChange={(event) => onChange(event.target.value)} className={detailInputClass} /></label>
 }
 
 function TextAreaField({ label, value, rows, onChange }: { label: string; value: string; rows: number; onChange: (value: string) => void }) {

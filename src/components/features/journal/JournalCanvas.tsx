@@ -1,3 +1,4 @@
+import { ReportItems } from './ReportItems'
 import { journalItemToDraftItem } from '../../../features/journal/journalDraftAdapters'
 import { JournalRegionPockets } from './JournalRegionPockets'
 import { Minus, Plus, StickyNote } from 'lucide-react'
@@ -57,7 +58,8 @@ export function JournalCanvas({
 }: JournalCanvasProps) {
   const { t } = useI18n()
   const orientation = page?.orientation || 'portrait'
-  const canvasSize = getJournalCanvasSize(items, orientation)
+  const canvasSize = getJournalCanvasSize(items.filter(item => !item.staged), orientation)
+  const draftItems = items.flatMap(journalItemToDraftItem)
   const viewportRef = useJournalWheelZoom(zoom, onZoomChange)
   const { panning, panHandlers } = useJournalDragPan(viewportRef, Boolean(stampPlacementDraft))
 
@@ -97,10 +99,14 @@ export function JournalCanvas({
             ...getPageBackground(page?.background || 'paper'),
           }}
         >
+          {page?.background === 'ticket-grid' ? (
+            <span className="pointer-events-none absolute bottom-1 right-12 z-50 bg-[#fbe8ee] px-2 font-mono text-[10px] font-bold tracking-[.2em] text-[#97627d]">OSHI NOTE &nbsp;/&nbsp; {page.page_index + 1}</span>
+          ) : <>
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-8 py-5 text-xs text-text-muted">
             <span>{page?.title || t('journalEditor.canvasLabel')}</span>
           </div>
           <span className="pointer-events-none absolute bottom-5 right-8 z-50 text-xs text-text-muted">{page ? page.page_index + 1 : 1}</span>
+          </>}
 
           {loading && (
             <div
@@ -120,6 +126,7 @@ export function JournalCanvas({
             </div>
           )}
 
+          <ReportItems.Provider value={draftItems}>
           {items.filter((item) => !item.staged).map((item) => (
             <JournalSticker
               key={item.id}
@@ -133,7 +140,8 @@ export function JournalCanvas({
             />
           ))}
 
-          <JournalRegionPockets items={items.flatMap(journalItemToDraftItem)} />
+          </ReportItems.Provider>
+          <JournalRegionPockets items={draftItems} />
           <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ zIndex: Math.max(0, ...items.map((item) => item.z_index)) + 1 }}>
             <StampOverlay stamp={stamp} />
             <StampPlacementLayer

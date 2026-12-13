@@ -9,6 +9,7 @@ export type JournalBackgroundPresetId =
   | 'maple'
   | 'envelope'
   | 'grid'
+  | 'ticket-grid'
   | 'postcard'
 
 export interface JournalBackgroundPreset {
@@ -18,6 +19,20 @@ export interface JournalBackgroundPreset {
   swatch: string
   previewStyle: CSSProperties
   canvasBackground: CSSProperties
+}
+
+const trim = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1996 1436" preserveAspectRatio="none">
+  <defs><pattern id="dots" width="24" height="22" patternUnits="userSpaceOnUse"><circle fill="white" opacity=".6" cx="12" cy="11" r="3.5"/></pattern>
+  <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 36V0H36" stroke="#c67ba5" fill="none" stroke-width="3" opacity=".07"/></pattern></defs>
+  <rect width="100%" height="100%" fill="url(#grid)"/>
+  <rect x="26" y="26" width="1944" height="1384" rx="32" stroke="#c9819e" stroke-width="2" stroke-dasharray="6 4" opacity=".34" fill="none"/>
+  ${['translate(1411 0) rotate(1.6)', 'translate(120 1381) rotate(1.8)'].map((transform, index) =>
+    `<g opacity=".75" transform="${transform}"><path fill="${index ? '#f2a6bf' : '#bcaaef'}" d="M0 0H465l-5 11 5 10-5 11 5 10H0l5-10-5-11 5-10Z"/><rect width="465" height="42" fill="url(#dots)"/></g>`).join('')}
+</svg>`
+const ticketPaper = {
+  backgroundColor: '#fbe7ed',
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(trim)}"), radial-gradient(ellipse at 15% 20%,#fff9f6,transparent 47%), radial-gradient(ellipse at 90% 93%,#ffeaf0,transparent 50%), linear-gradient(125deg,#fbe7ed,#f9e9f0 64%,#f4e3f2)`,
+  backgroundSize: '100% 100%',
 }
 
 export const JOURNAL_BACKGROUND_PRESETS: JournalBackgroundPreset[] = [
@@ -112,6 +127,14 @@ export const JOURNAL_BACKGROUND_PRESETS: JournalBackgroundPreset[] = [
       backgroundImage: 'linear-gradient(30deg, transparent 49.3%, rgba(135,104,76,0.13) 49.7% 50.3%, transparent 50.7%), linear-gradient(150deg, transparent 49.3%, rgba(135,104,76,0.1) 49.7% 50.3%, transparent 50.7%)',
       backgroundSize: '100% 100%',
     },
+  },
+  {
+    id: 'ticket-grid',
+    labelKey: 'report.paper',
+    descriptionKey: 'report.paperHint',
+    swatch: '#fbe7ed',
+    previewStyle: ticketPaper,
+    canvasBackground: ticketPaper,
   },
   {
     id: 'grid',

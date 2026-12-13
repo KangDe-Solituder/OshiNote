@@ -1,3 +1,4 @@
+import { ReportItems } from './ReportItems'
 import { JournalRegionPockets } from './JournalRegionPockets'
 import { moveDraftGroup, isItemLocked, resizeDraftItem, arrangeDraftItems, type ArrangeAction, type LayerAction } from '../../../features/journal/journalEditing'
 import { ImageIcon, Inbox, Minus, Plus, RotateCcw, StickyNote, Trash2, SlidersHorizontal, Scan, Lock, Unlock } from 'lucide-react'
@@ -344,6 +345,7 @@ export function JournalDraftCanvas({
             )
           })}
 
+          <ReportItems.Provider value={canvasItems}>
           {canvasItems.map((item) => (
             <CanvasItemFrame
               key={item.draftId}
@@ -365,6 +367,7 @@ export function JournalDraftCanvas({
             />
           ))}
 
+          </ReportItems.Provider>
           <JournalRegionPockets items={canvasItems} />
           <div className="pointer-events-none absolute inset-0" style={{ zIndex: Math.max(0, ...canvasItems.map((item) => item.zIndex)) + 1 }}>
             <StampOverlay stamp={stamp} />

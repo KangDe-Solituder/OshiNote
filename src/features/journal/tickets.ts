@@ -10,6 +10,7 @@ export const ticketInks = [
   { paper: '#fff7e2', ink: '#804627', accent: '#cf753e', stub: '#ffdfa9' },
   { paper: '#edfcf6', ink: '#215b58', accent: '#408c85', stub: '#c2ece1' },
   { paper: '#302d4b', ink: '#fff0d6', accent: '#eebf7b', stub: '#474062' },
+  { paper: '#faf4ff', ink: '#614379', accent: '#a27cce', stub: '#ead6ff' },
 ]
 const ticketIcons = ['music', 'flower', 'heart', 'star', 'none']
 export interface TicketContent { title: string; body: string; setlist?: boolean; date: string; platform: string }

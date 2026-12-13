@@ -1,7 +1,8 @@
+import { ReportItems } from './ReportItems'
 import clsx from 'clsx'
 import { useState } from 'react'
 import { ImageIcon, LayoutTemplate, StickyNote } from 'lucide-react'
-import type { Oshi, JournalPage, JournalPageOrientation } from '../../../types'
+import type { JournalDraftItem, Oshi, JournalPage, JournalPageOrientation } from '../../../types'
 import { useI18n } from '../../../i18n/useI18n'
 import { JOURNAL_BACKGROUND_PRESETS } from '../../../features/journal/journalBackgrounds'
 import { getJournalPageSize } from '../../../features/journal/journalLayout'
@@ -18,6 +19,7 @@ import { createTemplateDecorationItems } from '../../../features/journal/journal
 import { JournalDraftItemRenderer } from './JournalDraftItemRenderer'
 
 interface JournalSetupStepProps {
+  previewItems: JournalDraftItem[]
   oshis: Oshi[]
   selectedOshiId: string
   title: string
@@ -44,6 +46,7 @@ interface JournalSetupStepProps {
 }
 
 export function JournalSetupStep({
+  previewItems,
   oshis,
   selectedOshiId,
   title,
@@ -65,6 +68,7 @@ export function JournalSetupStep({
 }: JournalSetupStepProps) {
   const { t } = useI18n()
   const [moreTemplates, setMoreTemplates] = useState(false)
+  const isReport = templateId?.startsWith('weekly-tickets-')
   const selectedTemplate = getJournalPageTemplateDefinition(templateId)
   const customized = Boolean(selectedTemplate && (
     selectedTemplate.background !== background
@@ -107,7 +111,7 @@ export function JournalSetupStep({
               <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t('journalCreate.preview')}</p>
               {customized && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-text-primary">{t('journalTemplates.customized')}</span>}
             </div>
-            <EmptyPagePreview background={background} orientation={orientation} template={selectedTemplate} />
+            <EmptyPagePreview items={isReport ? previewItems : undefined} background={background} orientation={orientation} template={selectedTemplate} />
           </div>
         </div>
 
@@ -127,12 +131,25 @@ export function JournalSetupStep({
             <div className="flex gap-3 overflow-x-auto pb-2">
               <TemplateChoiceCard selected={!templateId} onClick={() => onTemplateChange(null)} title={t('journalTemplates.blank.name')} description={t('journalTemplates.blank.description')} />
               {JOURNAL_PAGE_TEMPLATES.filter(template => availableTemplateIds.includes(template.id)).filter(template => template.id.startsWith('weekly-reflections')).map(template => <TemplateChoiceCard key={template.id} template={template} selected={!!templateId?.startsWith('weekly-reflections')} onClick={() => onTemplateChange(template.id)} title={t(template.nameKey)} description={t(template.descriptionKey)} />)}
+              {JOURNAL_PAGE_TEMPLATES.filter(template => template.id.startsWith('weekly-tickets-') && availableTemplateIds.includes(template.id)).map(template =>
+                <TemplateChoiceCard key={template.id} template={isReport && selectedTemplate || template} selected={!!isReport} onClick={() => onTemplateChange(isReport ? templateId : template.id)} title={t(template.nameKey)} description={t(template.descriptionKey)} />)}
               {reusableLayouts.map(template => <TemplateChoiceCard key={template.id} template={template} selected={templateId === template.id} onClick={() => onTemplateChange(template.id)} title={template.name || t(template.nameKey)} description={t('journalEdit.reuseHint')} />)}
             </div>
             {templateId?.startsWith('weekly-reflections-') && <label className="flex items-center gap-3 text-sm text-text-secondary">{t('journalEdit.weeklyCount')}<select value={templateId} onChange={event => onTemplateChange(event.target.value)} className={fieldClassName}>{[2, 3, 4, 5, 6].map(count => <option key={count} value={'weekly-reflections-' + count}>{count}</option>)}</select></label>}
             <button type="button" aria-expanded={moreTemplates} onClick={() => setMoreTemplates(value => !value)} className="text-left text-xs text-accent">{t('journalEdit.moreTemplates')}</button>
-            {moreTemplates && <div className="flex gap-3 overflow-x-auto pb-2">{JOURNAL_PAGE_TEMPLATES.filter(template => availableTemplateIds.includes(template.id)).filter(template => !template.id.startsWith('weekly-reflections')).map(template => <TemplateChoiceCard key={template.id} template={template} selected={templateId === template.id} onClick={() => onTemplateChange(template.id)} title={t(template.nameKey)} description={t(template.descriptionKey)} />)}</div>}
+            {moreTemplates && <div className="flex gap-3 overflow-x-auto pb-2">{JOURNAL_PAGE_TEMPLATES.filter(template => availableTemplateIds.includes(template.id)).filter(template => !template.id.startsWith('weekly-')).map(template => <TemplateChoiceCard key={template.id} template={template} selected={templateId === template.id} onClick={() => onTemplateChange(template.id)} title={t(template.nameKey)} description={t(template.descriptionKey)} />)}</div>}
           </>}
+          {isReport && templateId && <div className="flex flex-wrap items-center gap-5 text-sm text-text-secondary">
+            <label className="flex items-center gap-3">{t('report.count')}
+              <select value={templateId.split('-')[2]} onChange={event => onTemplateChange('weekly-tickets-' + event.target.value)} className={fieldClassName}>
+                {[2, 3, 4, 5, 6, 7].map(count => <option key={count} value={count}>{count}</option>)}
+              </select>
+            </label>
+            {templateId.startsWith('weekly-tickets-7') && <label className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" className="accent-accent" checked={templateId.endsWith('-finale')} onChange={event => onTemplateChange(event.target.checked ? 'weekly-tickets-7-finale' : 'weekly-tickets-7')} />
+              {t('report.finale')}
+            </label>}
+          </div>}
         </section>
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t('journalCreate.orientation')}</p>
@@ -141,10 +158,11 @@ export function JournalSetupStep({
               <button
                 key={value}
                 type="button"
+                disabled={isReport && value === 'portrait'}
                 aria-pressed={orientation === value}
                 onClick={() => onOrientationChange(value)}
                 className={clsx(
-                  'h-12 rounded-xl border px-3 text-sm font-semibold transition-colors',
+                  'h-12 rounded-xl border px-3 text-sm font-semibold transition-colors disabled:opacity-40',
                   orientation === value ? 'border-accent bg-accent/10 text-text-primary' : 'border-border-color bg-bg-secondary text-text-secondary hover:border-border-hover'
                 )}
               >
@@ -219,7 +237,7 @@ export function TemplateMiniPreview({ template, className }: { template?: Journa
         className="relative block overflow-hidden rounded-lg border border-border-color shadow-sm"
         style={{
           width: orientation === 'landscape' ? 150 : 86,
-          height: orientation === 'landscape' ? 86 : 104,
+          height: orientation === 'landscape' ? 107 : 104,
           ...getPageBackground(template?.background || 'paper'),
         }}
       >
@@ -242,7 +260,7 @@ export function TemplateMiniPreview({ template, className }: { template?: Journa
             </span>
           )
         })}
-        {template?.decorations.map((decoration, index) => {
+        {!template?.id.startsWith('weekly-tickets-') && template?.decorations.map((decoration, index) => {
           const material = getJournalMaterialDefinition(decoration.materialId)
           const color = typeof material?.defaultStyle.color === 'string' ? material.defaultStyle.color : '#d9c4ff'
           return (
@@ -266,7 +284,7 @@ export function TemplateMiniPreview({ template, className }: { template?: Journa
   )
 }
 
-function EmptyPagePreview({ background, orientation, template }: { background: string; orientation: JournalPageOrientation; template: JournalPageTemplateDefinition | null }) {
+function EmptyPagePreview({ background, orientation, template, items }: { items?: JournalDraftItem[]; background: string; orientation: JournalPageOrientation; template: JournalPageTemplateDefinition | null }) {
   const pageSize = getJournalPageSize(orientation)
   const width = orientation === 'landscape' ? 210 : 150
   const height = Math.round(width * pageSize.height / pageSize.width)
@@ -288,15 +306,19 @@ function EmptyPagePreview({ background, orientation, template }: { background: s
           }}
         />
       ))}
-      {template && <TemplateDecorationPreview template={template} width={width} />}
+      {template && <TemplateDecorationPreview items={items} template={template} width={width} />}
     </div>
   )
 }
 
-function TemplateDecorationPreview({ template, width }: { template: JournalPageTemplateDefinition; width: number }) {
+function TemplateDecorationPreview({ template, width, items }: { items?: JournalDraftItem[]; template: JournalPageTemplateDefinition; width: number }) {
   const size = getJournalPageSize(template.preferredOrientation)
+  const decorations = items?.filter(item => !item.staged && item.itemType === 'material') ??
+    createTemplateDecorationItems(template, (() => { let i = 0; return () => `preview-${i++}` })())
   return <span className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ width: size.width, height: size.height, transform: `scale(${width / size.width})` }}>
-    {createTemplateDecorationItems(template, (() => { let i = 0; return () => `preview-${i++}` })()).map(item => <span key={item.draftId} className="absolute" style={{ left: item.x, top: item.y, width: item.width, height: item.height, transform: `rotate(${item.rotation}deg)`, zIndex: item.zIndex }}><JournalDraftItemRenderer item={item} /></span>)}
+    <ReportItems.Provider value={decorations}>
+    {decorations.map(item => <span key={item.draftId} className="absolute" style={{ left: item.x, top: item.y, width: item.width, height: item.height, transform: `rotate(${item.rotation}deg)`, zIndex: item.zIndex }}><JournalDraftItemRenderer item={item} /></span>)}
+    </ReportItems.Provider>
   </span>
 }
 

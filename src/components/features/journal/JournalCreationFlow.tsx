@@ -1,3 +1,4 @@
+import { bindHeading, createBlock, currentWeekLabel, hasReportContent, readBlock, reportId, reportTemplateId } from '../../../features/journal/ticketReport'
 import { stageReflections } from '../../../features/journal/journalReflections'
 import { readNoteParts } from '../../../features/notes/noteParts'
 import { JournalReflectionPicker } from './JournalReflectionPicker'
@@ -117,17 +118,19 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   const [importingImages, setImportingImages] = useState(false)
   const editor = useJournalHistory(() => ({
     oshiId: initialDraft?.oshiId || queryOshiId || weeklyHandoff?.oshiId || '',
-    title: initialDraft?.title || weeklyHandoff?.title || '',
-    dateLabel: initialDraft?.dateLabel ?? weeklyHandoff?.dateLabel ?? String(new Date().getFullYear()),
+    title: initialDraft?.title || weeklyHandoff?.title || (reportId.test(queryTemplate?.id || '') ? '今週の推し活' : ''),
+    dateLabel: initialDraft?.dateLabel ?? weeklyHandoff?.dateLabel ?? (reportId.test(queryTemplate?.id || '') ? currentWeekLabel() : String(new Date().getFullYear())),
     description: initialDraft?.description || '',
-    templateId: queryTemplate?.id || null,
+    templateId: queryTemplate?.id || reportTemplateId(initialDraft?.items || weeklyHandoff?.items || []),
     background: initialDraft?.background || weeklyHandoff?.background || queryTemplate?.background || 'sakura',
     orientation: initialDraft?.orientation || weeklyHandoff?.orientation || queryTemplate?.preferredOrientation || 'landscape',
     items: materializeRegions(queryTemplate ? applyJournalPageTemplate(queryTemplate.id, initialDraft?.items || weeklyHandoff?.items || []).items : initialDraft?.items || weeklyHandoff?.items || []),
     stamp: initialDraft?.stamp ? stampToInput(initialDraft.stamp) : null,
   }))
   const { document: editorDocument, change: changeDocument, setItems, setStampDraft, setSelectedOshiId, setTitle, setDateLabel, setDescription, setBackground, undo, redo } = editor
-  const { oshiId: selectedOshiId, title, dateLabel, description, templateId: selectedTemplateId, background, orientation, items, stamp: stampDraft } = editorDocument
+  const { oshiId: selectedOshiId, title, dateLabel, description, templateId: selectedTemplateId, background, orientation, items: rawItems, stamp: stampDraft } = editorDocument
+  const items = useMemo(() => bindHeading(rawItems, title, dateLabel, oshis.find(oshi => oshi.id === selectedOshiId)?.name || ''),
+    [rawItems, title, dateLabel, oshis, selectedOshiId])
   const protection = useJournalDraftProtection('oshinote.journalDraft.' + (pageId || ('new.' + (targetBookId || queryOshiId || 'standalone'))), editorDocument)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const [stampPlacementDraft, setStampPlacementDraft] = useState<StampInput | null>(null)
@@ -319,14 +322,21 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   function changeOshi(id: string) {
     if (id === selectedOshiId) return
     const isPersonal = (item: JournalDraftItem) => item.itemType !== 'material'
-      || !!readTicket(item.stylePayload)
+      || !!readTicket(item.stylePayload) && !parseStylePayload(item.stylePayload).weeklyPass
       || typeof parseStylePayload(item.stylePayload).reflectionIndex === 'number'
-    if (items.some(item => isPersonal(item) || readRegion(item.stylePayload)?.entries.length)
+    if (items.some(item => isPersonal(item) || hasReportContent(item) || readRegion(item.stylePayload)?.entries.length)
       && !window.confirm(t('journalEdit.changeOshi'))) return
     changeDocument(current => ({
       ...current,
       oshiId: id,
       items: current.items.filter(item => !isPersonal(item)).map(item => {
+        const style = parseStylePayload(item.stylePayload)
+        const block = readBlock(item.stylePayload)
+        if (block) return { ...item, stylePayload: JSON.stringify({ ...style, weeklyBlock: { kind: block.kind, template: block.template } }) }
+        if (style.weeklyPass && readTicket(item.stylePayload)) {
+          const cleared = patchTicket(item, { date: '', platform: '', image: '' })
+          return { ...item, stylePayload: JSON.stringify({ ...parseStylePayload(cleared.stylePayload), noteCard: {} }) }
+        }
         const region = readRegion(item.stylePayload)
         return region ? writeRegion(item, { ...region, entries: [] }) : item
       }),
@@ -335,7 +345,11 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
 
   function requestTemplateChange(templateId: string | null) {
     if (templateId === selectedTemplateId) return
-    const hasUserContent = items.some((item) => !item.templateGenerated) || Boolean(stampDraft)
+    if (reportId.test(templateId || '') && reportId.test(selectedTemplateId || '')) {
+      applyTemplate(templateId)
+      return
+    }
+    const hasUserContent = items.some((item) => !item.templateGenerated || hasReportContent(item)) || Boolean(stampDraft)
     if (hasUserContent) {
       setPendingTemplateId(templateId)
       return
@@ -347,7 +361,12 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
     const application = applyJournalPageTemplate(templateId, items)
     let arranged = materializeRegions(application.items)
     for (const item of arranged.filter(row => readRegion(row.stylePayload))) arranged = arrangeRegionItems(arranged, item.draftId)
-    changeDocument(current => ({ ...current, templateId: application.templateId, templateSnapshot: getJournalPageTemplateDefinition(application.templateId), background: application.background || current.background, orientation: application.orientation || current.orientation, items: arranged }))
+    const startingReport = reportId.test(templateId || '') && !reportId.test(selectedTemplateId || '')
+    const keepPaper = !startingReport && reportId.test(templateId || '')
+    changeDocument(current => ({ ...current,
+      title: startingReport && !current.title.trim() ? '今週の推し活' : current.title,
+      dateLabel: startingReport && current.dateLabel === String(new Date().getFullYear()) ? currentWeekLabel() : current.dateLabel,
+      templateId: application.templateId, templateSnapshot: getJournalPageTemplateDefinition(application.templateId), background: keepPaper ? current.background : application.background || current.background, orientation: application.orientation || current.orientation, items: arranged }))
     setSelectedItemId(null)
   }
 
@@ -447,7 +466,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   function resourceEntry(payload: DragPayload): RegionEntry | null {
     if (payload.kind === 'staged') {
       const item = items.find(entry => entry.draftId === payload.id)
-      if (!item || isItemLocked(item) || readTicket(item.stylePayload)) return null
+      if (!item || isItemLocked(item) || readBlock(item.stylePayload) || readTicket(item.stylePayload)) return null
       const paper = paperEntry(item)
       if (paper) return paper
       if (!item.sourceId) return null
@@ -464,7 +483,15 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
 
   function collectResource(payload: DragPayload, point: { x: number; y: number }): boolean {
     const entry = resourceEntry(payload)
-    const target = regionAtPoint(items, point, item => !!readRegion(item.stylePayload) || !!readTicket(item.stylePayload))
+    const target = regionAtPoint(items, point, item => !!readRegion(item.stylePayload) || !!readTicket(item.stylePayload)
+      || (entry?.kind === 'image' && readBlock(item.stylePayload)?.kind === 'message'))
+    if (target && readBlock(target.stylePayload) && entry?.path) {
+      const stylePayload = JSON.stringify({ ...parseStylePayload(target.stylePayload), weeklyBlock: { ...readBlock(target.stylePayload), photo: entry.path } })
+      if (!readBlock(stylePayload)?.photo) return false
+      updateItem(target.draftId, { stylePayload })
+      setSelectedItemId(target.draftId)
+      return true
+    }
     if (target && readTicket(target.stylePayload)) {
       if (entry?.kind === 'image' && entry.path) {
         const withImage = patchTicket(target, { image: entry.path })
@@ -575,6 +602,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
   }
 
   function getDraftItemBase(payload: DragPayload): Omit<JournalDraftItem, 'draftId' | 'x' | 'y' | 'zIndex'> | null {
+    if (payload.kind === 'region' && (payload.id === 'heading' || payload.id === 'message')) return createBlock(payload.id)
     if (payload.kind === 'region' && payload.id === 'ticket') {
       return createTicket({ title: t('ticket.name') }, items.filter(item => readTicket(item.stylePayload)).length)
     }
@@ -695,6 +723,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
 
   return (
     <div className="relative flex h-full w-full min-h-0 min-w-0 flex-col bg-bg-primary">
+      <datalist id="journal-oshi-names">{oshis.map(oshi => <option key={oshi.id} value={oshi.name} />)}</datalist>
       {creating && <div className="absolute inset-0 z-[100] cursor-wait bg-bg-primary/20" aria-label={t('journalEditor.setup.saving')} />}
       <header className={`${PAGE_HEADER_CLASS} gap-3`}>
         {editMode ? (
@@ -721,6 +750,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
         {step.id === 'setup' ? (
           <motion.div key="setup" className="flex min-h-0 flex-1 flex-col" {...pageTransition}>
             <JournalSetupStep
+              previewItems={items}
               oshis={oshis}
               selectedOshiId={selectedOshiId}
               onOshiChange={changeOshi}
@@ -869,7 +899,7 @@ function DragGhostPreview({ ghost, items, notesById, illustrationsById, journalI
         : { kind: stagedItem.itemType, id: stagedItem.sourceId || '' } as DragPayload
   }
   const style = { left: ghost.x, top: ghost.y }
-  if (payload.kind === 'region') return createPortal(<div className="pointer-events-none fixed z-[120] rounded-xl border border-border-color bg-bg-card p-5 text-accent shadow-xl" style={style}>{t(payload.id === 'ticket' ? 'ticket.name' : payload.id === 'strips' ? 'journalRegions.strips' : 'journalRegions.notes')}</div>, document.body)
+  if (payload.kind === 'region') return createPortal(<div className="pointer-events-none fixed z-[120] rounded-xl border border-border-color bg-bg-card p-5 text-accent shadow-xl" style={style}>{t(payload.id === 'heading' ? 'report.heading' : payload.id === 'message' ? 'report.message' : payload.id === 'ticket' ? 'ticket.name' : payload.id === 'strips' ? 'journalRegions.strips' : 'journalRegions.notes')}</div>, document.body)
   if (payload.kind === 'material') {
     const material = getJournalMaterialDefinition(payload.id)
     if (!material) return null

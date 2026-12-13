@@ -189,7 +189,7 @@ describe('portable packs and template management',()=>{
     await updateResourceTemplate(toResourceTemplate(legacy), { deleted: false })
     const copy = await duplicateResourceTemplate(toResourceTemplate(legacy), 'My saved letter')
     const templates = await fetchResourceTemplates('journal_page', true)
-    expect(templates.filter(item => item.source === 'builtin').map(item => item.id)).toEqual(['weekly-reflections-4'])
+    expect(templates.filter(item => item.source === 'builtin').map(item => item.id)).toEqual(['weekly-reflections-4', 'weekly-tickets-7'])
     expect(templates.some(item => item.id === copy.id)).toBe(true)
     expect(getJournalPageTemplateDefinition('quiet-letter')).toEqual(legacy)
   })

@@ -45,6 +45,7 @@ export function CanvasItemFrame({ item, note, illustration, journalImage, select
   const { t } = useI18n()
   const [textEdit, setTextEdit] = useState<{ title: string; body: string } | null>(null)
   function beginTextEdit() {
+    if (parseStylePayload(item.stylePayload).weeklyBlock) return onOpenDetail(item.draftId)
     if (isItemLocked(item) || readRegion(item.stylePayload) || !(item.itemType === 'note' || getJournalMaterialDefinition(item.materialId)?.kind === 'paper')) return
     const raw = parseStylePayload(item.stylePayload).noteCard
     const card = isRecord(raw) ? raw : {}

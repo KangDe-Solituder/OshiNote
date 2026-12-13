@@ -1,3 +1,4 @@
+import { createTicketTemplate, reportId, reflowReport, hasReportContent, readBlock } from './ticketReport'
 import type { TranslationKey } from '../../i18n/translations'
 import type { JournalDraftItem, JournalDraftItemType, JournalPageOrientation, ResourceTemplate } from '../../types'
 import { isRecord } from '../../utils/safeJson'
@@ -55,6 +56,7 @@ export interface JournalTemplateApplication {
 
 export const JOURNAL_PAGE_TEMPLATES: JournalPageTemplateDefinition[] = [
   createWeeklyTemplate(4),
+  createTicketTemplate('7'),
   {
     id: 'live-highlight',
     nameKey: 'journalTemplates.liveHighlight.name',
@@ -141,6 +143,8 @@ export const JOURNAL_PAGE_TEMPLATES: JournalPageTemplateDefinition[] = [
 ]
 
 export function getJournalPageTemplateDefinition(id: string | null | undefined): JournalPageTemplateDefinition | null {
+  const variant = id?.match(reportId)?.[1]
+  if (variant) return createTicketTemplate(variant)
   if (id?.startsWith('weekly-reflections-')) {
     const count = Number(id.slice('weekly-reflections-'.length))
     if (Number.isInteger(count) && count >= 2 && count <= 6) return createWeeklyTemplate(count)
@@ -201,7 +205,11 @@ export function applyJournalPageTemplate(
   createId: () => string = createTemplateDraftId,
   orientationOverride?: JournalPageOrientation
 ): JournalTemplateApplication {
-  const userItems = currentItems.filter((item) => !item.templateGenerated || (readRegion(item.stylePayload)?.entries.length ?? 0) > 0)
+  const report = templateId && reportId.test(templateId)
+  const userItems = currentItems.filter((item) => {
+    if (parseStylePayload(item.stylePayload).weeklyPass || readBlock(item.stylePayload)?.template) return report || hasReportContent(item)
+    return !item.templateGenerated || (readRegion(item.stylePayload)?.entries.length ?? 0) > 0
+  })
   if (!templateId) {
     return {
       templateId: null,
@@ -213,6 +221,10 @@ export function applyJournalPageTemplate(
   if (!template) return { templateId: null, items: userItems.map(clearTemplateMetadata) }
   const targetOrientation = orientationOverride || template.preferredOrientation
 
+  if (report) return {
+    templateId, background: template.background, orientation: template.preferredOrientation,
+    items: reflowReport(userItems, createTemplateDecorationItems(template, createId, template.preferredOrientation)),
+  }
   const slotsByKind = {
     note: template.slots.filter((templateSlot) => templateSlot.kind === 'note'),
     illustration: template.slots.filter((templateSlot) => templateSlot.kind === 'illustration'),
