@@ -263,16 +263,11 @@ body {
 .note-viewport a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .note-preview h3, .note-preview p { line-height: 1.25rem; }
 
-.adaptive-journal-grid,
-.adaptive-image-grid {
+.adaptive-journal-grid {
   --grid-gap: 1rem;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
   gap: var(--grid-gap);
-}
-
-.adaptive-image-grid {
-  --grid-gap: clamp(0.75rem, 1cqw, 1.25rem);
 }
 
 .adaptive-image-grid article:focus-within {

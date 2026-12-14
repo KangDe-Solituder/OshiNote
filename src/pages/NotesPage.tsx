@@ -1,5 +1,5 @@
 import { useNotePagination } from '../features/notes/useNotePagination'
-import { NotePagination } from '../components/features/notes/NotePagination'
+import { Pagination } from '../components/ui/Pagination'
 import { NotePreview, NoteTags } from '../components/features/notes/NotePreview'
 import { useEffect, useMemo, useState } from 'react'
 import { FileText, Heart, LayoutGrid, List, Plus, Search } from 'lucide-react'
@@ -206,7 +206,7 @@ export function NotesPage() {
 
             </ContentTransition>
           </div>
-          <NotePagination page={page} pageSize={pageSize} total={total} setPage={setPage} />
+          <Pagination page={page} pageSize={pageSize} total={total} setPage={setPage} />
         </div>
       </main>
     </div>

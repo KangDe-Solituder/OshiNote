@@ -156,24 +156,6 @@ export async function deleteIllustration(id: string): Promise<void> {
   }
 }
 
-export async function getIllustrationTags(oshiId?: string): Promise<{ tag: string; count: number }[]> {
-  const db = await getDb()
-  const rows = await db.select<Pick<IllustrationRow, 'tags'>[]>(
-    oshiId ? 'SELECT tags FROM illustrations WHERE oshi_id = ?' : 'SELECT tags FROM illustrations',
-    oshiId ? [oshiId] : []
-  )
-  const counts = new Map<string, number>()
-  for (const row of rows) {
-    const tags = parseTags(row.tags)
-    for (const tag of tags) {
-      counts.set(tag, (counts.get(tag) || 0) + 1)
-    }
-  }
-  return Array.from(counts.entries())
-    .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-}
-
 export function createIllustrationId(): string {
   return generateId()
 }

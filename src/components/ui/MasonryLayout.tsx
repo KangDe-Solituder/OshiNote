@@ -1,94 +1,44 @@
-import { Children, isValidElement, useLayoutEffect, useRef, type ReactNode } from 'react'
-import clsx from 'clsx'
-import { calculateMasonryLayout } from './masonryLayoutGeometry'
+import { useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
+import { calculateMasonryLayout, masonryWindow } from './masonryLayoutGeometry'
 
 interface MasonryLayoutProps {
-  children: ReactNode
-  className?: string
+  viewport: RefObject<HTMLDivElement | null>
+  viewportHeight: number
+  heights: number[]
+  columns: number
+  itemWidth: number
+  gap: number
+  itemKey: (index: number) => string
+  renderItem: (index: number) => ReactNode
 }
 
-export function MasonryLayout({ children, className }: MasonryLayoutProps) {
-  const items = Children.toArray(children)
-  // Filters can replace all the observed elements without changing the count.
-  const itemKeys = JSON.stringify(items.map(child => isValidElement(child) ? child.key : null))
-  const containerRef = useRef<HTMLDivElement>(null)
-  const itemRefs = useRef<Array<HTMLDivElement | null>>([])
-
+export function MasonryLayout({
+  viewport, viewportHeight, heights, columns, itemWidth, gap, itemKey, renderItem,
+}: MasonryLayoutProps) {
+  const { positions, height } = useMemo(
+    () => calculateMasonryLayout(heights, columns, itemWidth, gap),
+    [heights, columns, itemWidth, gap]
+  )
+  // Advance in quarter-screen increments instead of updating every pixel.
+  const step = Math.max(1, Math.ceil(viewportHeight / 4))
+  const [top, setTop] = useState(0)
   useLayoutEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    let animationFrame = 0
+    const element = viewport.current
+    if (!element) return
+    const update = () => setTop(Math.floor(element.scrollTop / step) * step)
+    update()
+    element.addEventListener('scroll', update, { passive: true })
+    return () => element.removeEventListener('scroll', update)
+  }, [viewport, step, height])
 
-    const layout = () => {
-      animationFrame = 0
-      const nodes = itemRefs.current.slice(0, items.length).filter((node): node is HTMLDivElement => Boolean(node))
-      if (nodes.length === 0) {
-        container.style.height = '0px'
-        return
-      }
-
-      const computed = getComputedStyle(container)
-      const tracks = computed.gridTemplateColumns.trim()
-      const columnCount = tracks && tracks !== 'none' ? tracks.split(/\s+/).length : 1
-      const gap = Number.parseFloat(computed.columnGap) || 0
-      const itemWidth = Math.max(0, (container.clientWidth - gap * (columnCount - 1)) / columnCount)
-
-      for (const node of nodes) node.style.width = `${itemWidth}px`
-      const measured = calculateMasonryLayout(
-        nodes.map((node) => node.getBoundingClientRect().height),
-        columnCount,
-        itemWidth,
-        gap
-      )
-
-      nodes.forEach((node, index) => {
-        const position = measured.positions[index]
-        node.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`
-        node.style.visibility = 'visible'
-      })
-
-      container.style.height = `${measured.height}px`
-    }
-
-    const scheduleLayout = () => {
-      if (animationFrame) cancelAnimationFrame(animationFrame)
-      animationFrame = requestAnimationFrame(layout)
-    }
-
-    layout()
-    const observer = new ResizeObserver(scheduleLayout)
-    observer.observe(container)
-    for (const node of itemRefs.current) {
-      if (node) observer.observe(node)
-    }
-
-    return () => {
-      if (animationFrame) cancelAnimationFrame(animationFrame)
-      observer.disconnect()
-    }
-  }, [items.length, itemKeys])
-
+  const visible = masonryWindow(positions, heights, top - 2 * step, top + viewportHeight + 3 * step)
   return (
-    <div
-      ref={containerRef}
-      className={clsx(
-        'relative adaptive-image-grid',
-        className
-      )}
-    >
-      {items.map((child, index) => (
-        <div
-          key={isValidElement(child) && child.key != null ? child.key : index}
-          ref={(node) => {
-            itemRefs.current[index] = node
-            if (node && node.dataset.masonryReady !== 'true') {
-              node.style.visibility = 'hidden'
-              node.dataset.masonryReady = 'true'
-            }
-          }}
-          className="absolute left-0 top-0"
-        >
-          {child}
+    <div className="relative adaptive-image-grid" style={{ height }}>
+      {visible.map(index => (
+        <div key={itemKey(index)} className="absolute" style={{
+          left: positions[index].x, top: positions[index].y, width: itemWidth, height: heights[index],
+        }}>
+          {renderItem(index)}
         </div>
       ))}
     </div>

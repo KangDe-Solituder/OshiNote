@@ -25,3 +25,13 @@ export function calculateMasonryLayout(
     height: itemHeights.length > 0 ? Math.max(0, ...columnHeights) - gap : 0,
   }
 }
+
+// Positions are ordered by the shortest column, but the bottoms are not:
+// a very tall image may start well above the window and still be visible.
+export function masonryWindow(positions: MasonryPosition[], heights: number[], top: number, bottom: number) {
+  const indices: number[] = []
+  for (let i = 0; i < positions.length && positions[i].y <= bottom; i++) {
+    if (positions[i].y + heights[i] >= top) indices.push(i)
+  }
+  return indices
+}

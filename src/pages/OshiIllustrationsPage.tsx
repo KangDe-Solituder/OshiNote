@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams } from 'react-router-dom'
 import { invoke } from '@tauri-apps/api/core'
@@ -8,14 +8,12 @@ import {
   Calendar,
   Check,
   ExternalLink,
-  Filter,
   GalleryVerticalEnd,
   Heart,
   ImageIcon,
   LayoutGrid,
   List,
   Loader2,
-  MoreHorizontal,
   Palette,
   Plus,
   Search,
@@ -27,15 +25,12 @@ import {
 import { Button } from '../components/ui/Button'
 import { usePreviewDismiss } from '../components/features/usePreviewDismiss'
 import { PAGE_CONTENT_CLASS, PAGE_WIDE_FRAME_CLASS } from '../components/layout/pageShell'
-import { fetchAllOshis } from '../features/oshis/oshiService'
+import { IllustrationGallery } from '../components/features/illustrations/IllustrationGallery'
+import { IllustrationTagFilter } from '../components/features/illustrations/IllustrationTagFilter'
+import { useIllustrationGallery } from '../features/illustrations/useIllustrationGallery'
 import {
   createIllustration,
   createIllustrationId,
-  deleteIllustration,
-  fetchIllustrations,
-  getIllustrationTags,
-  toggleIllustrationFavorite,
-  updateIllustration,
 } from '../features/illustrations/illustrationService'
 import {
   storeIllustrationImage,
@@ -44,7 +39,6 @@ import {
 import type {
   Illustration,
   IllustrationCategory,
-  IllustrationSort,
   IllustrationTab,
   Oshi,
   Stamp,
@@ -54,7 +48,6 @@ import type {
 import { formatDate, formatImageSize, getOshiName } from '../features/illustrations/illustrationFormat'
 import { SelectMenu } from '../components/ui/SelectMenu'
 import { PageLoadingState } from '../components/ui/PageLoadingState'
-import { MasonryLayout } from '../components/ui/MasonryLayout'
 import { OVERLAY_Z_INDEX } from '../components/ui/overlay'
 import { useI18n } from '../i18n/useI18n'
 import { MOTION_EASING, useMotionTiming, usePageTransition } from '../components/features/themes/uiMotion'
@@ -74,82 +67,19 @@ const TABS: { id: IllustrationTab; labelKey: 'illustrations.all' | 'common.offic
   { id: 'favorites', labelKey: 'common.favorites' },
 ]
 
-type IllustrationViewMode = 'masonry' | 'grid' | 'list'
-
 export function OshiIllustrationsPage() {
   const { t } = useI18n()
   const { oshiId } = useParams<{ oshiId: string }>()
-  const [oshis, setOshis] = useState<Oshi[]>([])
-  const [illustrations, setIllustrations] = useState<Illustration[]>([])
-  const [tags, setTags] = useState<{ tag: string; count: number }[]>([])
   const [activeTab, setActiveTab] = useState<IllustrationTab>('all')
-  const [renderedTab, setRenderedTab] = useState<IllustrationTab>('all')
-  const [query, setQuery] = useState('')
-  const [tag, setTag] = useState('')
-  const [sort, setSort] = useState<IllustrationSort>('newest')
-  const [viewMode, setViewMode] = useState<IllustrationViewMode>('masonry')
-  const [loading, setLoading] = useState(true)
-  const [showCreate, setShowCreate] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const loadRequestIdRef = useRef(0)
   const motionTiming = useMotionTiming()
   const pageTransition = usePageTransition()
-
-  const selected = useMemo(
-    () => illustrations.find((illustration) => illustration.id === selectedId) || null,
-    [illustrations, selectedId]
+  const {
+    oshis, illustrations, query, setQuery, sort, setSort, viewMode, setViewMode, filterKey, tagFilter,
+    initialLoading, showCreate, setShowCreate, selected, selectedId, setSelectedId,
+    load, handleToggleFavorite, handleDelete, handleUpdate,
+  } = useIllustrationGallery(
+    oshiId ?? '', activeTab === 'official' || activeTab === 'fanart' ? activeTab : undefined, activeTab === 'favorites'
   )
-  const initialLoading = loading && illustrations.length === 0
-
-  async function load() {
-    if (!oshiId) return
-    const requestId = ++loadRequestIdRef.current
-    setLoading(true)
-    try {
-      const [oshiRows, rows, tagRows] = await Promise.all([
-        fetchAllOshis(),
-        fetchIllustrations({
-          oshiId,
-          category: activeTab === 'official' || activeTab === 'fanart' ? activeTab : undefined,
-          favorite: activeTab === 'favorites',
-          query,
-          tag: tag || undefined,
-          sort,
-        }),
-        getIllustrationTags(oshiId),
-      ])
-      if (requestId !== loadRequestIdRef.current) return
-      setOshis(oshiRows)
-      setIllustrations(rows)
-      setTags(tagRows)
-      setRenderedTab(activeTab)
-      if (selectedId && !rows.some((row) => row.id === selectedId)) setSelectedId(null)
-    } finally {
-      if (requestId === loadRequestIdRef.current) setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [oshiId, activeTab, query, tag, sort])
-
-  async function handleToggleFavorite(id: string) {
-    await toggleIllustrationFavorite(id)
-    await load()
-  }
-
-  async function handleDelete(illustration: Illustration) {
-    if (!confirm(t('illustrations.delete.confirm', { title: illustration.title || t('common.untitled') }))) return
-    await deleteIllustration(illustration.id)
-    setSelectedId(null)
-    await load()
-  }
-
-  async function handleUpdate(id: string, input: UpdateIllustrationInput) {
-    await updateIllustration(id, input)
-    await load()
-  }
 
   if (!oshiId) return null
 
@@ -195,23 +125,10 @@ export function OshiIllustrationsPage() {
                 className="h-10 w-full rounded-2xl border border-border-color bg-bg-secondary pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
               />
             </div>
-            <div className="relative">
-              <Filter size={15} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-accent" />
-              <SelectMenu
-                value={tag}
-                onChange={setTag}
-                options={[
-                  { value: '', label: t('notes.allTags') },
-                  ...tags.map((item) => ({ value: item.tag, label: `#${item.tag}` })),
-                ]}
-                ariaLabel={t('notes.allTags')}
-                buttonClassName="w-[clamp(150px,18cqw,180px)] pl-10"
-                menuClassName="w-[220px]"
-              />
-            </div>
+            <IllustrationTagFilter {...tagFilter} />
             <SelectMenu
               value={sort}
-              onChange={(value) => setSort(value as IllustrationSort)}
+              onChange={(value) => setSort(value as typeof sort)}
               options={[
                 { value: 'newest', label: t('notes.newest') },
                 { value: 'oldest', label: t('notes.oldest') },
@@ -234,7 +151,7 @@ export function OshiIllustrationsPage() {
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={`${renderedTab}:${viewMode}`}
+              key={`${activeTab}:${viewMode}`}
               {...pageTransition}
               className="flex min-h-0 flex-1 flex-col"
             >
@@ -245,23 +162,11 @@ export function OshiIllustrationsPage() {
                   className="flex-1"
                 />
               ) : illustrations.length === 0 ? (
-                <EmptyState onCreate={() => setShowCreate(true)} />
-              ) : viewMode === 'masonry' ? (
-                <IllustrationMasonry
-                  illustrations={illustrations}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ) : viewMode === 'grid' ? (
-                <IllustrationGrid
-                  illustrations={illustrations}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onToggleFavorite={handleToggleFavorite}
-                />
+                <EmptyState filtered={!!query.trim() || !!tagFilter.value.length || activeTab !== 'all'} onCreate={() => setShowCreate(true)} />
               ) : (
-                <IllustrationList
+                <IllustrationGallery
+                  key={filterKey}
+                  mode={viewMode}
                   illustrations={illustrations}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
@@ -300,220 +205,6 @@ export function OshiIllustrationsPage() {
         )}
       </AnimatePresence>
     </div>
-  )
-}
-
-function IllustrationMasonry({
-  illustrations,
-  selectedId,
-  onSelect,
-  onToggleFavorite,
-}: {
-  illustrations: Illustration[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onToggleFavorite: (id: string) => void
-}) {
-  const { t } = useI18n()
-  return (
-    <MasonryLayout className="mb-8">
-      {illustrations.map((illustration, index) => (
-        <article
-          key={illustration.id}
-          className={clsx(
-            'overflow-hidden rounded-xl border bg-bg-card shadow-e1 transition-shadow hover:shadow-e2 hover:border-border-hover',
-            selectedId === illustration.id ? 'border-accent ring-2 ring-accent-soft' : 'border-border-color'
-          )}
-        >
-          <button type="button" onClick={() => onSelect(illustration.id)} className="block w-full text-left">
-            <div
-              className="relative bg-bg-tertiary"
-              style={{ aspectRatio: illustration.width && illustration.height ? `${illustration.width} / ${illustration.height}` : '4 / 3' }}
-            >
-              <MediaImage
-                eager={index < 4}
-                path={illustration.thumbnail_path || illustration.original_path}
-                fallbackPath={illustration.original_path}
-                alt={illustration.title || illustration.original_filename}
-                className="h-full w-full object-cover"
-                reserveHeight={false}
-              />
-              <span className={clsx(
-                'absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur',
-                illustration.category === 'official'
-                  ? 'bg-blue-50/85 text-blue-600'
-                  : 'bg-pink-50/85 text-pink-600'
-              )}>
-                {illustration.category === 'official' ? t('common.official') : t('common.fanart')}
-              </span>
-            </div>
-          </button>
-          <div className="p-2.5">
-            <div className="flex items-start gap-2">
-              <button type="button" onClick={() => onSelect(illustration.id)} className="min-w-0 flex-1 text-left">
-                <h2 className="line-clamp-1 text-xs font-semibold text-text-primary">{illustration.title || t('common.untitled')}</h2>
-                {illustration.artist && (
-                  <p className="mt-1 line-clamp-1 text-xs text-text-muted">{t('common.byArtist', { artist: illustration.artist })}</p>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleFavorite(illustration.id)}
-                className={clsx(
-                  'rounded-lg p-1.5 transition-colors',
-                  illustration.favorite ? 'text-pink-500' : 'text-text-muted hover:bg-bg-tertiary hover:text-pink-500'
-                )}
-                title={illustration.favorite ? t('illustrations.removeFavorite') : t('illustrations.favorite')}
-              >
-                <Heart size={16} fill={illustration.favorite ? 'currentColor' : 'none'} />
-              </button>
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-text-muted">
-              <Calendar size={12} />
-              <span>{formatDate(illustration.date || illustration.created_at)}</span>
-              {illustration.tags.slice(0, 2).map((tag) => (
-                <span key={tag} className="ml-1 rounded-full bg-accent-soft/50 px-2 py-0.5 text-accent">#{tag}</span>
-              ))}
-              <MoreHorizontal size={14} className="ml-auto" />
-            </div>
-          </div>
-        </article>
-      ))}
-    </MasonryLayout>
-  )
-}
-
-function IllustrationGrid({
-  illustrations,
-  selectedId,
-  onSelect,
-  onToggleFavorite,
-}: {
-  illustrations: Illustration[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onToggleFavorite: (id: string) => void
-}) {
-  const { t } = useI18n()
-  return (
-    <div className="adaptive-image-grid pb-8">
-      {illustrations.map((illustration, index) => (
-        <article
-          key={illustration.id}
-          className={clsx(
-            'overflow-hidden rounded-xl border bg-bg-card shadow-e1 transition-shadow hover:shadow-e2 hover:border-border-hover',
-            selectedId === illustration.id ? 'border-accent ring-2 ring-accent-soft' : 'border-border-color'
-          )}
-        >
-          <button type="button" onClick={() => onSelect(illustration.id)} className="block w-full text-left">
-            <div className="relative aspect-[4/3] bg-bg-tertiary">
-              <MediaImage
-                eager={index < 4}
-                path={illustration.thumbnail_path || illustration.original_path}
-                fallbackPath={illustration.original_path}
-                alt={illustration.title || illustration.original_filename}
-                className="h-full w-full object-cover"
-                reserveHeight={false}
-              />
-              <span className={clsx(
-                'absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur',
-                illustration.category === 'official'
-                  ? 'bg-blue-50/85 text-blue-600'
-                  : 'bg-pink-50/85 text-pink-600'
-              )}>
-                {illustration.category === 'official' ? t('common.official') : t('common.fanart')}
-              </span>
-            </div>
-          </button>
-          <div className="p-2.5">
-            <div className="flex items-start gap-2">
-              <button type="button" onClick={() => onSelect(illustration.id)} className="min-w-0 flex-1 text-left">
-                <h2 className="line-clamp-1 text-xs font-semibold text-text-primary">{illustration.title || t('common.untitled')}</h2>
-                {illustration.artist && (
-                  <p className="mt-1 line-clamp-1 text-xs text-text-muted">{t('common.byArtist', { artist: illustration.artist })}</p>
-                )}
-              </button>
-              <FavoriteIconButton illustration={illustration} onToggleFavorite={onToggleFavorite} />
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-text-muted">
-              <Calendar size={12} />
-              <span>{formatDate(illustration.date || illustration.created_at)}</span>
-              {illustration.tags.slice(0, 1).map((tag) => (
-                <span key={tag} className="ml-1 rounded-full bg-accent-soft/50 px-2 py-0.5 text-accent">#{tag}</span>
-              ))}
-            </div>
-          </div>
-        </article>
-      ))}
-    </div>
-  )
-}
-
-function IllustrationList({
-  illustrations,
-  selectedId,
-  onSelect,
-  onToggleFavorite,
-}: {
-  illustrations: Illustration[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onToggleFavorite: (id: string) => void
-}) {
-  const { t } = useI18n()
-  return (
-    <div className="space-y-1 pb-8">
-      {illustrations.map((illustration, index) => (
-        <div
-          key={illustration.id}
-          className={clsx(
-            'flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-bg-secondary',
-            selectedId === illustration.id && 'bg-accent-soft/30'
-          )}
-        >
-          <button type="button" onClick={() => onSelect(illustration.id)} className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-bg-tertiary">
-            <MediaImage
-              eager={index < 4}
-              path={illustration.thumbnail_path || illustration.original_path}
-              fallbackPath={illustration.original_path}
-              alt={illustration.title || illustration.original_filename}
-              className="h-full w-full object-cover"
-              reserveHeight={false}
-            />
-          </button>
-          <button type="button" onClick={() => onSelect(illustration.id)} className="min-w-0 flex-1 text-left">
-            <p className="truncate text-sm font-semibold text-text-primary">{illustration.title || t('common.untitled')}</p>
-            <p className="mt-0.5 truncate text-xs text-text-muted">{illustration.original_filename}</p>
-          </button>
-          <span className="hidden min-w-28 truncate text-xs text-text-muted lg:block">{illustration.artist || t('common.unknownArtist')}</span>
-          <span className="hidden min-w-20 text-xs text-text-muted lg:inline-flex lg:items-center lg:gap-1.5">
-            <Calendar size={13} />
-            {formatDate(illustration.date || illustration.created_at)}
-          </span>
-          <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-            {illustration.category === 'official' ? t('common.official') : t('common.fanart')}
-          </span>
-          <FavoriteIconButton illustration={illustration} onToggleFavorite={onToggleFavorite} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function FavoriteIconButton({ illustration, onToggleFavorite }: { illustration: Illustration; onToggleFavorite: (id: string) => void }) {
-  const { t } = useI18n()
-  return (
-    <button
-      type="button"
-      onClick={() => onToggleFavorite(illustration.id)}
-      className={clsx(
-        'rounded-lg p-1.5 transition-colors',
-        illustration.favorite ? 'text-pink-500' : 'text-text-muted hover:bg-bg-tertiary hover:text-pink-500'
-      )}
-      title={illustration.favorite ? t('illustrations.removeFavorite') : t('illustrations.favorite')}
-    >
-      <Heart size={16} fill={illustration.favorite ? 'currentColor' : 'none'} />
-    </button>
   )
 }
 
@@ -1066,13 +757,13 @@ function IllustrationFormFields({
   )
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
+function EmptyState({ onCreate, filtered }: { filtered: boolean; onCreate: () => void }) {
   const { t } = useI18n()
   return (
     <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-dashed border-border-color bg-bg-secondary/25 px-6 py-16 text-center">
       <ImageIcon size={46} className="mb-4 text-accent" />
-      <h2 className="text-lg font-semibold text-text-primary">{t('illustrations.empty.oshiTitle')}</h2>
-      <p className="mt-1 max-w-md text-sm text-text-muted">{t('illustrations.empty.oshiBody')}</p>
+      <h2 className="text-lg font-semibold text-text-primary">{t(filtered ? 'illustrations.empty.title' : 'illustrations.empty.oshiTitle')}</h2>
+      <p className="mt-1 max-w-md text-sm text-text-muted">{t(filtered ? 'illustrations.empty.body' : 'illustrations.empty.oshiBody')}</p>
       <Button className="mt-6" onClick={onCreate}>
         <Plus size={16} />
         {t('illustrations.add')}

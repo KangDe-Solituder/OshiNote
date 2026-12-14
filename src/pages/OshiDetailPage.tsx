@@ -1,5 +1,5 @@
 import { useNotePagination } from '../features/notes/useNotePagination'
-import { NotePagination } from '../components/features/notes/NotePagination'
+import { Pagination } from '../components/ui/Pagination'
 import { NotePreview, NoteTags } from '../components/features/notes/NotePreview'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
@@ -405,7 +405,7 @@ export function OshiDetailPage() {
               <p className="absolute left-0 top-1/2 -translate-y-1/2 text-xs tabular-nums text-text-secondary">
                 {t('notes.archive.currentCount', { count: totalNotes, plural: totalNotes === 1 ? '' : 's' })}
               </p>
-              <NotePagination page={page} pageSize={pageSize} total={totalNotes} setPage={setPage} />
+              <Pagination page={page} pageSize={pageSize} total={totalNotes} setPage={setPage} />
             </div>
           )}
         </div>
