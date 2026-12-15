@@ -113,12 +113,12 @@ function GalleryItem({ illustration, oshiName, selectedId, onSelect, onToggleFav
         <p className="mt-0.5 truncate text-xs text-text-muted">{illustration.original_filename}</p>
       </button>
       {oshiName && <span className="hidden w-28 truncate text-xs text-text-muted md:block">{oshiName}</span>}
-      <span className="hidden w-28 truncate text-xs text-text-muted lg:block">{illustration.artist || t('common.unknownArtist')}</span>
-      <span className="hidden min-w-20 text-xs text-text-muted lg:inline-flex lg:items-center lg:gap-1.5">
+      <span className="image-list-artist w-28 truncate text-xs text-text-muted">{illustration.artist || t('common.unknownArtist')}</span>
+      <span className="image-list-date inline-flex min-w-20 items-center gap-1.5 text-xs text-text-muted">
         <Calendar size={13} />
         {formatDate(illustration.date || illustration.created_at)}
       </span>
-      <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
+      <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
         {illustration.category === 'official' ? t('common.official') : t('common.fanart')}
       </span>
       <FavoriteIconButton illustration={illustration} onToggleFavorite={onToggleFavorite} />
@@ -161,11 +161,11 @@ function GalleryItem({ illustration, oshiName, selectedId, onSelect, onToggleFav
           <FavoriteIconButton illustration={illustration} onToggleFavorite={onToggleFavorite} />
         </div>
         <div className="mt-2 flex items-center gap-1.5 whitespace-nowrap text-[0.6875rem] text-text-muted">
-          {oshiName && <span className="max-w-[40%] truncate rounded-full bg-bg-tertiary px-2 py-0.5">{oshiName}</span>}
+          {oshiName && <span title={oshiName} className="image-card-oshi max-w-[42%] truncate rounded-full bg-bg-tertiary px-1.5 py-0.5">{oshiName}</span>}
           <Calendar size={12} className="shrink-0" />
           <span>{formatDate(illustration.date || illustration.created_at)}</span>
           {illustration.tags.slice(0, oshiName ? 1 : 2).map((tag) => (
-            <span key={tag} title={tag} className="min-w-0 truncate rounded-full bg-accent-soft/50 px-2 py-0.5 text-accent">#{tag}</span>
+            <span key={tag} title={tag} className="image-card-tag min-w-0 truncate rounded-full bg-accent/10 px-1.5 py-0.5 text-accent">#{tag}</span>
           ))}
         </div>
       </div>

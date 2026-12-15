@@ -138,7 +138,7 @@ function Library({ oshiId }: { oshiId: string }) {
         <Button onClick={add}><Plus size={16}/>{t(tab === 'songs' ? 'songs.addSong' : 'songs.addShow')}</Button>
       </div>
     </header>
-    <div className="px-[var(--page-gutter)]">
+    <div className="page-band">
       <div className={PAGE_DASHBOARD_FRAME_CLASS + ' flex flex-wrap items-center gap-2 pt-5'}>
         {(['songs','shows'] as const).map(key => <button key={key} aria-pressed={tab === key} onClick={() => { setTab(key); main.current?.scrollTo(0,0) }}
           className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-text-secondary transition-colors hover:bg-bg-secondary aria-pressed:bg-accent/10 aria-pressed:text-accent">

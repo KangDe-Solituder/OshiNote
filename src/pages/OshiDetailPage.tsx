@@ -200,7 +200,7 @@ export function OshiDetailPage() {
     <div className="oshi-notes h-full flex flex-col">
       <div
         ref={toolbarRef}
-        className="note-toolbar relative z-40 shrink-0 border-b border-border-color bg-bg-primary/60 px-[var(--page-gutter)] py-4"
+        className="note-toolbar page-band relative z-40 shrink-0 border-b border-border-color bg-bg-primary/60 py-4"
       >
         <div className={PAGE_WIDE_FRAME_CLASS}>
         <div className="mb-3 flex flex-wrap items-end gap-x-4 border-b border-border-color">
@@ -270,7 +270,7 @@ export function OshiDetailPage() {
 
         <div className="note-actions flex items-center gap-3 flex-wrap overflow-visible">
           <div className="relative mr-auto min-w-[9rem] max-w-[42rem] flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-text-muted" />
             <input
               placeholder={t('notes.search')}
               value={searchQuery}
@@ -321,7 +321,7 @@ export function OshiDetailPage() {
       </div>
 
       {/* Content */}
-      <div className="relative flex-1 min-h-0 overflow-hidden px-[var(--page-gutter)] pt-4">
+      <div className="page-band relative flex-1 min-h-0 overflow-hidden pt-4">
         <div className={`${PAGE_WIDE_FRAME_CLASS} flex h-full min-h-0 flex-col`}>
           <div ref={viewportRef} className="note-viewport">
             <AnimatePresence mode="wait" initial={false}>

@@ -24,7 +24,7 @@ export function Sidebar() {
   const { oshis, fetchAll } = useOshiStore()
   const {
     pinned, setPinned,
-    width,
+    width, wideLayout,
     dragEnabled,
     setWidth,
     snapWidth,
@@ -76,14 +76,13 @@ export function Sidebar() {
   const pinLabel = t(pinned ? 'sidebar.unpin' : 'sidebar.pin')
 
   return (
-    <div className="relative z-20 h-full shrink-0" style={{ width: pinned ? width : SIDEBAR_WIDTH.collapsed }}>
+    <div className="relative z-20 h-full shrink-0" style={{ width: pinned || !wideLayout ? width : SIDEBAR_WIDTH.collapsed }}>
       <aside
         data-compact={compact}
         data-dragging={dragging}
         style={{
           width: sidebarWidth,
           '--rail-width': `${SIDEBAR_WIDTH.collapsed}px`,
-          '--sidebar-width': `${width}px`,
         } as CSSProperties}
         onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(true) }}
         onPointerLeave={() => setHovered(false)}

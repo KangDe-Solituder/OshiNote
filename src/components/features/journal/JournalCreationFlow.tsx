@@ -725,7 +725,7 @@ export function JournalCreationFlow({ mode = 'create', initialStep = 'draft', in
     <div className="relative flex h-full w-full min-h-0 min-w-0 flex-col bg-bg-primary">
       <datalist id="journal-oshi-names">{oshis.map(oshi => <option key={oshi.id} value={oshi.name} />)}</datalist>
       {creating && <div className="absolute inset-0 z-[100] cursor-wait bg-bg-primary/20" aria-label={t('journalEditor.setup.saving')} />}
-      <header className={`${PAGE_HEADER_CLASS} gap-3`}>
+      <header className={`${PAGE_HEADER_CLASS} gap-3 ${step.id === 'setup' ? '' : 'page-full-width'}`}>
         {editMode ? (
           <button type="button" onClick={onCancelEdit} className="rounded-lg p-2 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary" title={t('journalEditor.back')}><ArrowLeft size={22} /></button>
         ) : (

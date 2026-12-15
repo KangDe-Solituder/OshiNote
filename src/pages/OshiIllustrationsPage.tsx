@@ -85,9 +85,9 @@ export function OshiIllustrationsPage() {
 
   return (
     <div className="preview-content-area relative flex h-full min-h-0 flex-col overflow-hidden bg-bg-primary">
-      <main className={`${PAGE_CONTENT_CLASS} min-h-0`}>
+      <main className={`${PAGE_CONTENT_CLASS} gallery-page`}>
         <div className={`${PAGE_WIDE_FRAME_CLASS} flex h-full flex-col`}>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-border-color">
+          <div className="gallery-tabs flex flex-wrap items-end justify-between gap-4 border-b border-border-color">
             <div className="flex gap-6">
               {TABS.map((item) => (
                 <button
@@ -115,14 +115,15 @@ export function OshiIllustrationsPage() {
             <p className="pb-3 text-sm text-text-muted">{t('illustrations.count', { count: illustrations.length, plural: illustrations.length === 1 ? '' : 's' })}</p>
           </div>
 
-          <div className="mb-6 flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[220px] flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <div className="gallery-toolbar gallery-controls flex items-center gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-text-muted" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                aria-label={t('illustrations.searchShort')}
                 placeholder={t('illustrations.searchShort')}
-                className="h-10 w-full rounded-2xl border border-border-color bg-bg-secondary pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
+                className="h-10 w-full text-ellipsis rounded-2xl border border-border-color bg-bg-secondary pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
               />
             </div>
             <IllustrationTagFilter {...tagFilter} />
@@ -135,14 +136,14 @@ export function OshiIllustrationsPage() {
                 { value: 'title', label: t('illustrations.titleSort') },
               ]}
               ariaLabel={t('illustrations.sortLabel')}
-              buttonClassName="w-[clamp(120px,14cqw,160px)]"
+              buttonClassName="w-[clamp(8.25rem,14cqw,10rem)]"
               menuClassName="w-[196px]"
             />
-            <Button size="sm" className="h-10 w-[clamp(120px,14cqw,160px)] shrink-0 rounded-full px-4" onClick={() => setShowCreate(true)}>
+            <Button size="sm" className="h-10 shrink-0 rounded-full px-4" onClick={() => setShowCreate(true)}>
               <Plus size={16} className="shrink-0" />
               <span className="truncate">{t('illustrations.add')}</span>
             </Button>
-            <div className="flex h-10 w-[clamp(120px,14cqw,160px)] shrink-0 items-center justify-center rounded-full bg-bg-secondary p-1">
+            <div className="flex h-10 shrink-0 items-center justify-center rounded-full bg-bg-secondary p-1">
               <IconToggle active={viewMode === 'masonry'} title={t('illustrations.masonryView')} onClick={() => setViewMode('masonry')}><GalleryVerticalEnd size={17} /></IconToggle>
               <IconToggle active={viewMode === 'grid'} title={t('illustrations.gridView')} onClick={() => setViewMode('grid')}><LayoutGrid size={17} /></IconToggle>
               <IconToggle active={viewMode === 'list'} title={t('illustrations.listView')} onClick={() => setViewMode('list')}><List size={17} /></IconToggle>
@@ -211,7 +212,7 @@ export function OshiIllustrationsPage() {
 function IconToggle({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: React.ReactNode }) {
   const motionTiming = useMotionTiming()
   return (
-    <button type="button" title={title} onClick={onClick} className={`relative rounded-lg p-2 transition-colors ${active ? 'text-accent' : 'text-text-muted hover:text-text-primary'}`}>
+    <button type="button" title={title} aria-pressed={active} onClick={onClick} className={`relative rounded-lg p-2 transition-colors ${active ? 'text-accent' : 'text-text-muted hover:text-text-primary'}`}>
       {active && (
         <motion.span
           layoutId="oshi-illustration-view-indicator"
@@ -309,8 +310,8 @@ export function IllustrationCreateModal({
   }
 
   return (
-    <motion.div inert={!present} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: present ? timing.viewEnter : timing.viewExit }} className="fixed inset-0 flex items-center justify-center bg-bg-primary/70 p-4 backdrop-blur-sm sm:p-6" style={{ zIndex: OVERLAY_Z_INDEX.modal }}>
-      <motion.div initial={{ scale: timing.viewEnter ? 0.975 : 1, y: timing.viewEnter ? 8 : 0 }} animate={{ scale: 1, y: 0 }} exit={{ scale: timing.viewExit ? 0.99 : 1, y: timing.viewExit ? 4 : 0 }} transition={{ duration: present ? timing.viewEnter : timing.viewExit, ease: MOTION_EASING.enter }} className="grid h-[calc(100vh-48px)] max-h-[780px] w-[min(920px,calc(100vw-32px))] min-h-0 overflow-hidden rounded-3xl border border-border-color bg-bg-primary shadow-glass md:grid-cols-[minmax(0,1fr)_360px]">
+    <motion.div inert={!present} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: present ? timing.viewEnter : timing.viewExit }} className="page-band fixed inset-0 flex items-center justify-center bg-bg-primary/70 py-[var(--page-block-gap)] backdrop-blur-sm" style={{ zIndex: OVERLAY_Z_INDEX.modal }}>
+      <motion.div initial={{ scale: timing.viewEnter ? 0.975 : 1, y: timing.viewEnter ? 8 : 0 }} animate={{ scale: 1, y: 0 }} exit={{ scale: timing.viewExit ? 0.99 : 1, y: timing.viewExit ? 4 : 0 }} transition={{ duration: present ? timing.viewEnter : timing.viewExit, ease: MOTION_EASING.enter }} className="grid h-full max-h-[780px] w-full max-w-[920px] min-h-0 overflow-hidden rounded-3xl border border-border-color bg-bg-primary shadow-glass md:grid-cols-[minmax(0,1fr)_min(55%,360px)]">
         <div className="hidden min-h-0 bg-bg-secondary/40 p-4 md:block">
           {previewUrl ? (
             <img src={previewUrl} alt="" className="h-full w-full rounded-2xl object-contain" />

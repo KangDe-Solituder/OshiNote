@@ -308,7 +308,7 @@ export function JournalPageView({ initialPageId, oshiId, bookId, bookTitle, stan
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-border-color bg-bg-primary/95">
-        <div className={`${PAGE_HEADER_CLASS} h-20 border-b-0`}>
+        <div className={`${PAGE_HEADER_CLASS} h-20 border-b-0 ${showPageCanvas ? 'page-full-width' : ''}`}>
           <div className={`${PAGE_WIDE_FRAME_CLASS} flex min-w-0 items-center gap-3`}>
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <button type="button" onClick={handleBack} className="rounded-lg p-2 text-text-muted hover:bg-bg-tertiary hover:text-text-primary" title={bookId && showPageCanvas && !standalonePostcard ? t('journalPage.backToPages') : t('journalPage.backToJournal')}>

@@ -47,13 +47,17 @@ export function MainLayout() {
   const navigationType = useNavigationType()
   const outlet = useOutlet()
   const wideLayout = useSidebarStore(state => state.wideLayout)
+  const sidebarWidth = useSidebarStore(state => state.width)
   const timing = useMotionTiming()
   const animateRoute = timing.routeEnter > 0
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-bg-primary/60">
       <TopBar />
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div
+        className="flex min-h-0 flex-1 overflow-hidden"
+        style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+      >
         <Sidebar />
         <main data-layout={wideLayout ? 'wide' : 'centered'} className="app-main-container relative isolate min-h-0 min-w-0 flex-1 overflow-hidden">
           <AnimatePresence initial={false}>

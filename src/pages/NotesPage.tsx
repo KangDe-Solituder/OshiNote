@@ -2,10 +2,11 @@ import { useNotePagination } from '../features/notes/useNotePagination'
 import { Pagination } from '../components/ui/Pagination'
 import { NotePreview, NoteTags } from '../components/features/notes/NotePreview'
 import { useEffect, useMemo, useState } from 'react'
-import { FileText, Heart, LayoutGrid, List, Plus, Search } from 'lucide-react'
+import { FileText, Heart, LayoutGrid, List, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
-import { ADAPTIVE_NOTE_GRID_CLASS, PAGE_CONTENT_CLASS, PAGE_HEADER_CLASS, PAGE_WIDE_FRAME_CLASS } from '../components/layout/pageShell'
+import { ADAPTIVE_NOTE_GRID_CLASS, PAGE_CONTENT_CLASS, PAGE_WIDE_FRAME_CLASS } from '../components/layout/pageShell'
+import { LibraryHeader, LibraryViewButton } from '../components/layout/LibraryHeader'
 import { fetchAllNotes, getAllTags } from '../features/notes/noteService'
 import { fetchAllArchives } from '../features/oshis/archiveService'
 import { fetchAllOshis } from '../features/oshis/oshiService'
@@ -86,43 +87,24 @@ export function NotesPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg-primary">
-      <header className={PAGE_HEADER_CLASS}>
-        <div className={`${PAGE_WIDE_FRAME_CLASS} flex items-center justify-between gap-4`}>
-          <div>
-            <h1 className="text-3xl font-bold text-text-primary">{t('notes.title')}</h1>
-            <p className="note-library-subtitle mt-1 text-text-secondary">{t('notes.subtitle')}</p>
-          </div>
-          <Link to="/notes/new">
-            <Button>
-              <Plus size={16} />
-              {t('notes.new')}
-            </Button>
-          </Link>
-        </div>
-      </header>
+      <LibraryHeader
+        title={t('notes.title')}
+        subtitle={t('notes.subtitle')}
+        query={input}
+        onQueryChange={setInput}
+        placeholder={t('notes.search')}
+        action={<Link to="/notes/new">
+          <Button><Plus size={16} />{t('notes.new')}</Button>
+        </Link>}
+      >
+        <LibraryViewButton active={viewMode === 'card'} title={t('notes.cardView')} onClick={() => setViewMode('card')}><LayoutGrid size={17} /></LibraryViewButton>
+        <LibraryViewButton active={viewMode === 'list'} title={t('notes.listView')} onClick={() => setViewMode('list')}><List size={17} /></LibraryViewButton>
+      </LibraryHeader>
 
       <main className={`${PAGE_CONTENT_CLASS} !py-3`}>
         <div className={`${PAGE_WIDE_FRAME_CLASS} flex h-full min-h-[16rem] flex-col`}>
-
-          <div className="note-library-filters mb-4 space-y-3 border-b border-border-color pb-3">
-            <div className="flex items-center gap-3">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-                <input
-                  value={input}
-                  aria-label={t('notes.search')}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder={t('notes.search')}
-                  className="w-full rounded-xl border border-border-color bg-bg-secondary py-2.5 pl-9 pr-4 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft"
-                />
-              </div>
-              <div className="flex rounded-xl bg-bg-secondary p-1">
-                <IconToggle active={viewMode === 'card'} title={t('notes.cardView')} onClick={() => setViewMode('card')}><LayoutGrid size={17} /></IconToggle>
-                <IconToggle active={viewMode === 'list'} title={t('notes.listView')} onClick={() => setViewMode('list')}><List size={17} /></IconToggle>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="note-library-filters mb-4 border-b border-border-color pb-3">
+            <div className="library-filters flex flex-wrap items-center gap-2">
               <SelectMenu
                 value={oshiId}
                 onChange={(value) => { setOshiId(value); setArchiveId('') }}
@@ -258,13 +240,5 @@ function OshiAvatar({ note }: { note: NoteLibraryItem }) {
     <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white" style={{ backgroundColor: note.oshi_color || '#A78BFA' }}>
       {note.oshi_avatar ? <img src={note.oshi_avatar} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : (note.oshi_name?.charAt(0).toUpperCase() || '?')}
     </span>
-  )
-}
-
-function IconToggle({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" title={title} aria-pressed={active} onClick={onClick} className={`rounded-lg p-2 transition-colors ${active ? 'bg-bg-primary text-accent shadow-sm' : 'text-text-muted hover:text-text-primary'}`}>
-      {children}
-    </button>
   )
 }

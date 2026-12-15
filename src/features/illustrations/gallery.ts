@@ -27,24 +27,27 @@ export function filterIllustrations(rows: Illustration[], tags: string[], query:
       .some(value => value?.toLowerCase().includes(term))))
 }
 
-// The viewport excludes the toolbar and pager. Keep metadata and list thumbnails
-// at readable sizes, letting grid crops absorb the remaining vertical space.
+// The viewport excludes the toolbar and pager. In grid mode each axis gets
+// its own budget: a wider card must never cost the gallery a row.
 export function galleryLayout(width: number, height: number, rem: number, mode: GalleryMode) {
   const list = mode === 'list'
-  const gap = list ? rem / 4 : Math.min(1.25 * rem, Math.max(0.75 * rem, width / 100))
-  const minWidth = mode === 'masonry' ? 16 * rem : Math.min(14.5 * rem, Math.max(13.5 * rem, height * 0.36))
+  const masonry = mode === 'masonry'
+  const gap = masonry
+    ? Math.min(1.25 * rem, Math.max(0.75 * rem, width / 100))
+    : (list ? 0.25 : 0.75) * rem
+  const minWidth = masonry ? 16 * rem : Math.max(200, 12 * rem)
   const columns = list ? 1 : Math.max(1, Math.floor((width + gap) / (minWidth + gap)))
   const itemWidth = (width - (columns - 1) * gap) / columns
   const caption = 5.5 * rem + 2
-  const target = list ? 4.25 * rem : caption + (itemWidth - 2) * 0.75
-  const minHeight = list ? target : caption + Math.max(6 * rem, (itemWidth - 2) * 0.52)
-  const rows = Math.max(1, Math.min(
-    Math.round((height + gap) / (target + gap)),
-    Math.floor((height + gap) / (minHeight + gap))
-  ))
-  // A short window can fit one row even when there isn't room for the usual crop.
-  const floor = list ? target : caption + 5 * rem
-  const rowHeight = Math.floor(Math.max(floor, Math.min(target * 1.2, (height + gap) / rows - gap)))
+
+  // Paged cards can crop the preview to fit, while list thumbnails stay fixed.
+  // Masonry uses the original aspect ratios instead of the paged row height.
+  const target = list ? 4.25 * rem : caption + 9.5 * rem
+  const capacity = (height + gap) / (target + gap)
+  const rows = Math.max(1, list ? Math.floor(capacity) : Math.round(capacity))
+  const minHeight = list ? target : caption + 5 * rem
+  const maxHeight = list ? target * 1.2 : 20 * rem
+  const rowHeight = Math.floor(Math.max(minHeight, Math.min(maxHeight, (height + gap) / rows - gap)))
   return { columns, gap, itemWidth, caption, rowHeight, size: columns * rows }
 }
 

@@ -373,7 +373,7 @@ function NoteDraft({ oshiId, noteId }: { oshiId?: string; noteId?: string }) {
       </header>
 
       <div className="note-workspace relative flex min-h-0 flex-1 overflow-hidden">
-        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} transition-[padding] duration-[var(--ui-panel-duration)] ease-[var(--ui-panel-ease)]`}>
+        <main className={`min-w-0 ${PAGE_CONTENT_CLASS} ${detailsOpen ? 'page-full-width' : ''} transition-[padding] duration-[var(--ui-panel-duration)] ease-[var(--ui-panel-ease)]`}>
           <div className={`${PAGE_READING_FRAME_CLASS} flex h-full min-h-0 flex-col`}>
             <NoteSequence parts={parts} setParts={setParts} saved={savedParts}
               summary={<MetaSummary

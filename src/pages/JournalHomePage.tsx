@@ -255,7 +255,7 @@ export function JournalHomePage() {
         <div className={PAGE_WIDE_FRAME_CLASS}>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] flex-1 sm:max-w-xl lg:max-w-2xl">
-            <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Search size={16} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-text-muted" />
             <input
               type="search"
               aria-label={t('journalHome.search')}

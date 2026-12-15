@@ -73,7 +73,7 @@ export function ResourcesPage() {
             <AbstractPreview kind="tags" />
           </ResourceCard>
         </div>
-        <h2 className="mb-3 mt-8 text-sm font-semibold text-text-muted">{text.tools}</h2>
+        <h2 className="mb-3 mt-[var(--page-block-gap)] text-sm font-semibold text-text-muted">{text.tools}</h2>
         <div className="grid gap-4 md:grid-cols-3">
           <ResourceCard icon={PackageOpen} title={text.materials} count={materials.filter(material => !material.archived).length} to="/resources/materials" action={text.open}>
             <div className="h-44 w-44"><JournalMaterialTile material={featuredMaterial} fill /></div>
@@ -107,15 +107,15 @@ function ResourceCard({
   action: string
 }) {
   return (
-    <section className="rounded-lg border border-border-color bg-bg-card p-5 shadow-sm">
+    <section className="resource-summary min-w-0 rounded-lg border border-border-color bg-bg-card p-[clamp(0.75rem,2vh,1.25rem)] shadow-sm">
       <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+        <span className="resource-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <Icon size={18} />
         </span>
         <h3 className="min-w-0 flex-1 text-base font-semibold text-text-primary">{title}</h3>
         <span className="rounded-full bg-bg-secondary px-2.5 py-1 text-xs font-semibold tabular-nums text-text-secondary">{count}</span>
       </div>
-      <Link to={to} aria-label={`${action} · ${title}`} className="mt-4 flex h-52 items-center justify-center overflow-hidden rounded-lg bg-bg-primary/60 transition-colors hover:bg-bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+      <Link to={to} aria-label={`${action} · ${title}`} className="mt-3 flex h-[clamp(8rem,21vh,13rem)] items-center justify-center overflow-hidden rounded-lg bg-bg-primary/60 transition-colors hover:bg-bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         {children}
       </Link>
     </section>
